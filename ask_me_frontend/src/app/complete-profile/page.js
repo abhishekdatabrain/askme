@@ -289,11 +289,11 @@ export default function CompleteProfilePage() {
           )}
 
           {/* Debug OTP Banner (Development Mode Only) */}
-          {debugOtp && (
+          {/* {debugOtp && (
             <div className="p-3 rounded-xl bg-[#25D366]/10 border border-[#25D366]/30 text-center text-xs text-[#25D366] font-mono font-bold">
               [DEBUG OTP]: <span className="text-white text-sm tracking-widest">{debugOtp}</span>
             </div>
-          )}
+          )} */}
 
           {/* Phone Form Step */}
           {otpStep === 'phone' ? (

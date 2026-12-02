@@ -60,6 +60,10 @@ export const API_ENDPOINTS = {
     MEMBERSHIPS_PLANS: `${API_BASE_URL}/creators/memberships/plans`,
     MEMBERSHIPS_SUBSCRIBERS: `${API_BASE_URL}/creators/memberships/subscribers`,
     COMMISSION_SETTINGS: `${API_BASE_URL}/creators/commission-settings`,
+    YOUTUBE_AUTH_URL: `${API_BASE_URL}/creators/youtube/auth-url`,
+    YOUTUBE_STATUS: `${API_BASE_URL}/creators/youtube/status`,
+    YOUTUBE_SELECT_CHANNEL: `${API_BASE_URL}/creators/youtube/select-channel`,
+    YOUTUBE_DISCONNECT: `${API_BASE_URL}/creators/youtube/disconnect`,
   },
   ADMIN: {
     DASHBOARD: `${API_BASE_URL}/admin/dashboard`,

@@ -12,6 +12,10 @@ const { initSocket } = require('./src/config/socket.js');
 const { startSessionScheduler } = require('./src/utils/sessionScheduler.js');
 const { startMonthlySettlementCron } = require('./src/utils/settlementCron.js');
 const { startAccountDeletionScheduler } = require('./src/utils/accountDeletionScheduler.js');
+const { validateOAuthEncryptionConfig } = require('./src/utils/oauthCrypto.js');
+
+// Validate OAuth token encryption key at startup
+validateOAuthEncryptionConfig();
 
 const PORT = process.env.PORT || 5000;
 

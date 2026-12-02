@@ -11,9 +11,12 @@ const CreatorProfile = models.CreatorProfile || require("../../models/CreatorPro
 const CreatorSocialLink = models.CreatorSocialLink || require("../../models/CreatorSocialLinkModel");
 const CreatorBankAccount = models.CreatorBankAccount || require("../../models/CreatorBankAccountModel");
 const Wallet = models.Wallet || require("../../models/WalletModel");
+const CreatorYouTubeConnection = models.CreatorYouTubeConnection || require("../../models/CreatorYouTubeConnectionModel");
+const { formatPublicConnection, syncYoutubeFromGoogleLoginService } = require("./youtubeService");
 const Notification = models.Notification || require("../../models/NotificationModel");
 const { validateEmail, validatePassword, validateIFSC, validateUPI } = require("../validators/creatorValidator");
 const { maskBankAccount } = require("../../utils/maskSensitiveData");
+const { normalizeMobileWithCountryCode } = require("../../utils/normalizeInput");
 const { getIO } = require("../../config/socket");
 const { sendLoginOtpWhatsApp } = require("../../services/whatsappService");
 const { generateAndStoreOtp, verifyStoredOtp } = require("../../utils/whatsappOtpStore");
@@ -63,7 +66,8 @@ const registerCreatorService = async (data) => {
   const creatorName = (fullName || "").trim();
   const creatorEmail = (email || "").trim().toLowerCase();
   const cleanUsername = (username || "").trim().replace(/^@+/, "");
-  const creatorMobile = mobileNumber || mobile || null;
+  const rawMobile = mobileNumber || mobile || data.phone || data.phone_number || null;
+  const { formatted: creatorMobile, variants: mobileVariants } = normalizeMobileWithCountryCode(rawMobile, data.countryCode);
   let rawAvatar = (profileImage || profile_image || "").trim();
   if (rawAvatar.startsWith("blob:") || rawAvatar.startsWith("data:")) {
     rawAvatar = "";
@@ -107,6 +111,18 @@ const registerCreatorService = async (data) => {
       const err = new Error("A creator account with this email already exists.");
       err.statusCode = 409;
       throw err;
+    }
+
+    if (mobileVariants.length > 0) {
+      const existingMobile = await CreatorsModel.findOne({
+        where: { mobile: { [Op.in]: mobileVariants } },
+        transaction,
+      });
+      if (existingMobile) {
+        const err = new Error("A creator account with this mobile number already exists.");
+        err.statusCode = 409;
+        throw err;
+      }
     }
 
     // const existingUsername = await CreatorsModel.findOne({
@@ -347,96 +363,199 @@ const loginCreatorService = async ({ email, username, password, recover_account 
 };
 
 /**
- * Google Auth Creator Service (with Google ID Token Verification)
+ * Verify a Google ID Token strictly (signature, audience, issuer, expiration, verified email).
  */
-const googleAuthCreatorService = async ({ idToken, credential, token: bodyToken, email, name, mobile, youtubeChannel, youtubeUrl }) => {
-  const incomingToken = idToken || credential || bodyToken;
-  let verifiedEmail = (email || "").trim().toLowerCase();
-  let verifiedName = (name || "").trim();
-  let fetchedYoutubeUrl = (youtubeChannel || youtubeUrl || "").trim();
-
-  if (incomingToken) {
-    if (process.env.GOOGLE_CLIENT_ID) {
-      try {
-        const ticket = await googleClient.verifyIdToken({
-          idToken: incomingToken,
-          audience: process.env.GOOGLE_CLIENT_ID,
-        });
-        const payload = ticket.getPayload();
-        if (payload) {
-          verifiedEmail = (payload.email || verifiedEmail).toLowerCase();
-          verifiedName = payload.name || verifiedName;
-        }
-      } catch (tokenErr) {
-        console.warn("Google ID Token verification note:", tokenErr.message);
-      }
-    }
-
-    // If ID Token verification didn't yield an email (e.g. incomingToken is an OAuth access token),
-    // query Google's UserInfo API endpoint directly using the incoming access token
-    if (!verifiedEmail) {
-      try {
-        const userinfoRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
-          headers: { Authorization: `Bearer ${incomingToken}` },
-        });
-        if (userinfoRes.ok) {
-          const googleProfile = await userinfoRes.json();
-          if (googleProfile.email) {
-            verifiedEmail = googleProfile.email.toLowerCase();
-          }
-          if (googleProfile.name) {
-            verifiedName = googleProfile.name;
-          }
-        }
-      } catch (userinfoErr) {
-        console.warn("Google UserInfo API fetch note:", userinfoErr.message);
-      }
-    }
-
-    // Fetch YouTube Channel info using Google OAuth Access Token
-    if (!fetchedYoutubeUrl) {
-      try {
-        const ytRes = await fetch("https://www.googleapis.com/youtube/v3/channels?part=snippet,id&mine=true", {
-          headers: { Authorization: `Bearer ${incomingToken}` },
-        });
-        if (ytRes.ok) {
-          const ytData = await ytRes.json();
-          if (ytData.items && ytData.items.length > 0) {
-            const item = ytData.items[0];
-            const customUrl = item.snippet?.customUrl;
-            if (customUrl) {
-              fetchedYoutubeUrl = `@${customUrl.replace(/^@+/, '')}`;
-            } else if (item.id) {
-              fetchedYoutubeUrl = `https://youtube.com/channel/${item.id}`;
-            } else if (item.snippet?.title) {
-              fetchedYoutubeUrl = `@${item.snippet.title.replace(/[^a-zA-Z0-9_]/g, '').toLowerCase()}`;
-            }
-          }
-        }
-      } catch (ytErr) {
-        console.warn("YouTube channel fetch note:", ytErr.message);
-      }
-    }
-  }
-
-  if (!verifiedEmail) {
-    const err = new Error("Google authentication failed. Email address is required.");
-    err.statusCode = 400;
+const verifyGoogleIdTokenStrict = async (rawIdToken) => {
+  const clientId = (process.env.GOOGLE_CLIENT_ID || "").trim();
+  if (!clientId) {
+    const err = new Error("Google Client ID is not configured on the server.");
+    err.statusCode = 500;
     throw err;
   }
 
-  if (!verifiedName) {
-    verifiedName = verifiedEmail.split("@")[0];
+  const ticket = await googleClient.verifyIdToken({
+    idToken: rawIdToken,
+    audience: clientId,
+  });
+  const payload = ticket.getPayload();
+  if (!payload) {
+    const err = new Error("Invalid Google ID token payload.");
+    err.statusCode = 401;
+    throw err;
   }
 
-  // Fallback YouTube channel handle from verified email if not found
-  // if (!fetchedYoutubeUrl) {
-  //   const defaultHandle = verifiedEmail.split("@")[0].replace(/[^a-zA-Z0-9_]/g, "").toLowerCase();
-  //   fetchedYoutubeUrl = `@${defaultHandle}`;
-  // }
+  const validIssuers = ["accounts.google.com", "https://accounts.google.com"];
+  if (!validIssuers.includes(payload.iss)) {
+    const err = new Error("Invalid Google token issuer.");
+    err.statusCode = 401;
+    throw err;
+  }
+
+  if (payload.aud !== clientId) {
+    const err = new Error("Google token audience mismatch.");
+    err.statusCode = 401;
+    throw err;
+  }
+
+  if (!payload.exp || Number(payload.exp) * 1000 <= Date.now()) {
+    const err = new Error("Google token has expired.");
+    err.statusCode = 401;
+    throw err;
+  }
+
+  if (payload.email_verified !== true) {
+    const err = new Error("Google account email is not verified.");
+    err.statusCode = 401;
+    throw err;
+  }
+
+  if (!payload.email || !payload.sub) {
+    const err = new Error("Google token is missing required identity claims.");
+    err.statusCode = 401;
+    throw err;
+  }
+
+  return {
+    email: String(payload.email).trim().toLowerCase(),
+    name: String(payload.name || payload.email.split("@")[0]).trim(),
+    sub: String(payload.sub),
+    picture: payload.picture || null,
+  };
+};
+
+/**
+ * Google Auth Creator Service (Strict Google ID Token / OAuth Code Verification)
+ * Never trusts unverified req.body email/googleId or generates fake YouTube channels.
+ */
+const googleAuthCreatorService = async ({ code, redirectUri, idToken, credential, token: bodyToken, accessToken, mobile }) => {
+  const clientId = (process.env.GOOGLE_CLIENT_ID || "").trim();
+  const clientSecret = (process.env.GOOGLE_CLIENT_SECRET || "").trim();
+
+  let verifiedIdentity = null;
+  let oauthTokens = null;
+
+  // 1. Authorization Code Flow (from web popup flow: 'auth-code')
+  if (code) {
+    if (!clientId || !clientSecret) {
+      const err = new Error("Google OAuth server credentials are not configured.");
+      err.statusCode = 500;
+      throw err;
+    }
+    try {
+      const codeClient = new OAuth2Client(clientId, clientSecret, redirectUri || "postmessage");
+      const { tokens } = await codeClient.getToken(code);
+      if (!tokens || !tokens.id_token) {
+        const err = new Error("Google did not return a valid ID token.");
+        err.statusCode = 401;
+        throw err;
+      }
+      verifiedIdentity = await verifyGoogleIdTokenStrict(tokens.id_token);
+      if (tokens.access_token) {
+        oauthTokens = tokens;
+      }
+    } catch (codeErr) {
+      const err = new Error(codeErr.statusCode ? codeErr.message : "Google authorization code verification failed.");
+      err.statusCode = codeErr.statusCode || 401;
+      throw err;
+    }
+  }
+
+  // 2. Direct ID Token Flow (mobile SDKs or Google One Tap / <GoogleLogin />)
+  const rawIdToken = idToken || credential;
+  if (!verifiedIdentity && rawIdToken) {
+    try {
+      verifiedIdentity = await verifyGoogleIdTokenStrict(rawIdToken);
+      const passedAccessToken = accessToken || (bodyToken && String(bodyToken).startsWith("ya29.") ? bodyToken : null);
+      if (passedAccessToken) {
+        oauthTokens = { access_token: passedAccessToken };
+      }
+    } catch (idErr) {
+      // If a JWT-like idToken failed, do not fall back to unverified body fields
+      const err = new Error(idErr.statusCode ? idErr.message : "Invalid or expired Google ID token.");
+      err.statusCode = idErr.statusCode || 401;
+      throw err;
+    }
+  }
+
+  // 3. Verified OAuth Access Token Flow (if caller provides Google OAuth access_token)
+  if (!verifiedIdentity && bodyToken && String(bodyToken).startsWith("ya29.")) {
+    try {
+      const tokenInfoRes = await fetch(
+        `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(bodyToken)}`
+      );
+      if (!tokenInfoRes.ok) {
+        const err = new Error("Invalid or expired Google access token.");
+        err.statusCode = 401;
+        throw err;
+      }
+      const tokenInfo = await tokenInfoRes.json();
+      const tokenAud = tokenInfo.aud || tokenInfo.azp;
+      if (clientId && tokenAud && tokenAud !== clientId) {
+        const err = new Error("Google access token audience mismatch.");
+        err.statusCode = 401;
+        throw err;
+      }
+      if (Number(tokenInfo.expires_in || 0) <= 0) {
+        const err = new Error("Google access token has expired.");
+        err.statusCode = 401;
+        throw err;
+      }
+
+      const userinfoRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+        headers: { Authorization: `Bearer ${bodyToken}` },
+      });
+      if (!userinfoRes.ok) {
+        const err = new Error("Failed to fetch verified Google profile.");
+        err.statusCode = 401;
+        throw err;
+      }
+      const googleProfile = await userinfoRes.json();
+      if (!googleProfile.email || googleProfile.email_verified !== true || !googleProfile.sub) {
+        const err = new Error("Google account email is not verified.");
+        err.statusCode = 401;
+        throw err;
+      }
+      verifiedIdentity = {
+        email: String(googleProfile.email).trim().toLowerCase(),
+        name: String(googleProfile.name || googleProfile.email.split("@")[0]).trim(),
+        sub: String(googleProfile.sub),
+        picture: googleProfile.picture || null,
+      };
+      oauthTokens = {
+        access_token: bodyToken,
+        scope: tokenInfo.scope || undefined,
+        expiry_date: Date.now() + Number(tokenInfo.expires_in || 3600) * 1000,
+      };
+    } catch (accErr) {
+      const err = new Error(accErr.statusCode ? accErr.message : "Google access token verification failed.");
+      err.statusCode = accErr.statusCode || 401;
+      throw err;
+    }
+  }
+
+  if (!verifiedIdentity || !verifiedIdentity.email) {
+    const err = new Error("Valid Google authentication token is required.");
+    err.statusCode = 401;
+    throw err;
+  }
+
+  const verifiedEmail = verifiedIdentity.email;
+  const verifiedName = verifiedIdentity.name || verifiedEmail.split("@")[0];
+  const googleSub = verifiedIdentity.sub;
 
   let isNewAccount = false;
-  let creator = await CreatorsModel.findOne({ where: { email: verifiedEmail } });
+  let creator = await CreatorsModel.findOne({
+    where: {
+      [Op.or]: [{ google_sub: googleSub }, { email: verifiedEmail }],
+    },
+  });
+
+  if (creator && !creator.google_sub) {
+    await creator.update({
+      google_sub: googleSub,
+      auth_provider: creator.auth_provider === "local" ? "google" : creator.auth_provider,
+    });
+  }
 
   if (!creator) {
     isNewAccount = true;
@@ -459,10 +578,14 @@ const googleAuthCreatorService = async ({ idToken, credential, token: bodyToken,
           full_name: verifiedName,
           username: cleanUsername,
           email: verifiedEmail,
-          mobile: mobile,
+          mobile: mobile || null,
           password: hashedPassword,
+          profile_image: verifiedIdentity.picture || null,
           country: "India",
           status: "pending",
+          google_sub: googleSub,
+          auth_provider: "google",
+          email_verified_at: new Date(),
         },
         { transaction }
       );
@@ -532,24 +655,26 @@ const googleAuthCreatorService = async ({ idToken, credential, token: bodyToken,
     }
   }
 
-  // Save or update YouTube channel social link in CreatorSocialLink table
-  if (fetchedYoutubeUrl && CreatorSocialLink) {
-    try {
-      const [linkRec, created] = await CreatorSocialLink.findOrCreate({
-        where: { creator_id: creator.id, platform: "youtube" },
-        defaults: { creator_id: creator.id, platform: "youtube", profile_url: fetchedYoutubeUrl },
-      });
-      if (!created && linkRec && fetchedYoutubeUrl) {
-        await linkRec.update({ profile_url: fetchedYoutubeUrl });
-      }
-    } catch (socErr) {
-      console.warn("Saving Google YouTube social link note:", socErr.message);
-    }
+  let youtubeConnection = null;
+  if (oauthTokens?.access_token) {
+    youtubeConnection = await syncYoutubeFromGoogleLoginService({
+      creatorId: creator.id,
+      googleSub,
+      tokens: oauthTokens,
+    });
   }
 
-  const profile = await CreatorProfile.findOne({ where: { creator_id: creator.id } });
-  const rawStatus = (profile?.kyc_status).toLowerCase();
+  const [profile, ytConnection] = await Promise.all([
+    CreatorProfile.findOne({ where: { creator_id: creator.id } }),
+    !youtubeConnection && CreatorYouTubeConnection
+      ? CreatorYouTubeConnection.findOne({ where: { creator_id: creator.id } })
+      : null,
+  ]);
+  const rawStatus = (profile?.kyc_status || "not_submitted").toLowerCase();
   const kycStatus = rawStatus === "approved" ? "approved" : rawStatus === "rejected" ? "rejected" : rawStatus === "pending" ? "pending" : "not_submitted";
+  if (!youtubeConnection) {
+    youtubeConnection = formatPublicConnection(ytConnection);
+  }
 
   const jwtToken = generateToken(creator.id, "creator");
 
@@ -563,10 +688,12 @@ const googleAuthCreatorService = async ({ idToken, credential, token: bodyToken,
       country: creator.country,
       role: "creator",
       status: creator.status,
-      youtubeChannel: fetchedYoutubeUrl,
+      youtubeChannel: youtubeConnection.channel?.channelUrl || "",
+      youtubeConnection,
       kycStatus,
       isNewAccount,
     },
+    youtubeConnection,
     token: jwtToken,
     isNewAccount,
   };

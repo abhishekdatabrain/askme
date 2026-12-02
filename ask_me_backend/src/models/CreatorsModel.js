@@ -114,6 +114,17 @@ const User = sequelize.define(
             type: DataTypes.DATE,
             allowNull: true,
         },
+
+        google_sub: {
+            type: DataTypes.STRING(255),
+            allowNull: true,
+        },
+
+        auth_provider: {
+            type: DataTypes.STRING(50),
+            allowNull: true,
+            defaultValue: "local",
+        },
     },
     {
         tableName: "creators",

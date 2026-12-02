@@ -37,7 +37,7 @@ export default function CreatorCard({
     if (onOpenYoutube) {
       onOpenYoutube(creator);
     } else {
-      const ytUrl = creator.youtubeUrl || (cleanUsername ? `https://youtube.com/@${cleanUsername}` : 'https://youtube.com');
+      const ytUrl = creator.youtubeUrl || "";
       window.open(ytUrl, '_blank', 'noopener,noreferrer');
     }
   };
@@ -142,7 +142,7 @@ export default function CreatorCard({
             {name}
             {/* {isVip && <Crown className="h-4 w-4 text-[#FFD60A] shrink-0" />} */}
           </h4>
-          <div className="text-xs text-[#7A7A8E] font-medium">{handle}</div>
+          {/* <div className="text-xs text-[#7A7A8E] font-medium">{handle}</div> */}
 
           {/* Pure Stream Title Only */}
           {(() => {

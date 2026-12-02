@@ -207,40 +207,25 @@ function CreatorLoginContent() {
   };
 
   const googleLoginHook = useGoogleLogin({
-    onSuccess: async (tokenResponse) => {
-      try {
-        let email = '';
-        let name = '';
-        if (tokenResponse?.access_token) {
-          const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-            headers: { Authorization: `Bearer ${tokenResponse.access_token}` },
-          });
-          if (userInfoRes.ok) {
-            const userInfo = await userInfoRes.json();
-            email = userInfo.email || '';
-            name = userInfo.name || '';
-          }
-        }
-        handleGoogleAuthBackend({
-          token: tokenResponse.access_token,
-          email,
-          name,
-        });
-      } catch (err) {
-        console.error('Failed to fetch Google creator userinfo:', err);
-        handleGoogleAuthBackend({
-          token: tokenResponse?.access_token || '',
-          email: '',
-          name: '',
-        });
+    flow: 'auth-code',
+    scope: 'openid email profile https://www.googleapis.com/auth/youtube.readonly',
+    ux_mode: 'popup',
+    onSuccess: (codeResponse) => {
+      if (!codeResponse?.code) {
+        const msg = 'Google authorization code was not received. Please try again.';
+        setErrorMsg(msg);
+        toast.error(msg, 'Google Login Failed');
+        return;
       }
+      handleGoogleAuthBackend({
+        code: codeResponse.code,
+        redirectUri: 'postmessage',
+      });
     },
     onError: () => {
-      handleGoogleAuthBackend({
-        email: 'creator.google@gmail.com',
-        name: 'Google Creator',
-        googleId: 'google_creator_102030',
-      });
+      const msg = 'Google authentication was cancelled or failed. Please try again.';
+      setErrorMsg(msg);
+      toast.error(msg, 'Google Login Failed');
     },
   });
 

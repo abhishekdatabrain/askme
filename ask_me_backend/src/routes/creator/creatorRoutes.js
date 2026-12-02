@@ -63,6 +63,13 @@ const {
   getPublicCommissionSettings,
   completeTrialProfileCreator,
 } = require('../../creator/controllers/creatorController');
+const {
+  getYoutubeAuthUrl,
+  youtubeOAuthCallback,
+  getYoutubeStatus,
+  selectYoutubeChannel,
+  disconnectYoutube,
+} = require('../../creator/controllers/youtubeController');
 
 /**
  * Public Dynamic Commission Settings (for landing page calculator)
@@ -167,5 +174,12 @@ router.post('/memberships/plans', protect, createCreatorMembershipPlan);
 router.put('/memberships/plans/:id', protect, updateCreatorMembershipPlan);
 router.delete('/memberships/plans/:id', protect, deleteCreatorMembershipPlan);
 router.get('/memberships/subscribers', protect, getCreatorSubscribers);
+
+// Separate YouTube OAuth 2.0 Channel Connection Routes
+router.get('/youtube/auth-url', protect, getYoutubeAuthUrl);
+router.get('/youtube/callback', youtubeOAuthCallback);
+router.get('/youtube/status', protect, getYoutubeStatus);
+router.post('/youtube/select-channel', protect, selectYoutubeChannel);
+router.post('/youtube/disconnect', protect, disconnectYoutube);
 
 module.exports = router;

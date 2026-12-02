@@ -19,6 +19,7 @@ const { generateAndStoreOtp, verifyStoredOtp } = require('../utils/whatsappOtpSt
 const { generateAndStoreEmailOtp, verifyStoredEmailOtp } = require('../utils/emailOtpStore');
 const { verifyTruecallerToken } = require('../services/truecallerService');
 const { sendWelcomeEmailAsync, sendEmailOtp, sendAccountDeletionEmailAsync } = require('../services/emailService');
+const { normalizeMobileWithCountryCode } = require('../utils/normalizeInput');
 const { Op } = require('sequelize');
 const jwt = require('jsonwebtoken');
 const { sequelize } = require('../config/db');
@@ -38,9 +39,11 @@ const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
  */
 const registerViewer = async (req, res, next) => {
   try {
-    const { name, fullName, firstname, lastname, email, password, mobile } = req.body;
+    const { name, fullName, firstname, lastname, email, password, mobile, phone, mobileNumber, phone_number, countryCode } = req.body;
     const viewerName = (name || fullName || `${firstname || ''} ${lastname || ''}`).trim();
     const viewerEmail = (email || '').trim().toLowerCase();
+    const rawMobile = mobile || phone || mobileNumber || phone_number;
+    const { formatted: formattedPhone, variants: phoneVariants } = normalizeMobileWithCountryCode(rawMobile, countryCode);
 
     if (!viewerName || !viewerEmail || !password) {
       return res.status(400).json({
@@ -70,21 +73,25 @@ const registerViewer = async (req, res, next) => {
         message: 'A viewer account with this email address already exists. Please try another email.',
       });
     }
-    // Check if user with phone already exists
-    const existingphone = await User.findOne({ where: { phone: mobile } }).catch(() => null);
-    if (existingphone) {
-      return res.status(400).json({
-        status: 'fail',
-        message: 'A viewer account with this phone number already exists.',
+    // Check if user with phone already exists (across all country-code variants)
+    if (phoneVariants.length > 0) {
+      const existingphone = await User.findOne({
+        where: { phone: { [Op.in]: phoneVariants } },
       });
+      if (existingphone) {
+        return res.status(400).json({
+          status: 'fail',
+          message: 'A viewer account with this phone number already exists.',
+        });
+      }
     }
-    // Create Viewer User Record (userModel automatically hashes password via beforeCreate hook)
+    // Create Viewer User Record (always store phone with country code)
 
     const newUser = await User.create({
       name: viewerName,
       email: viewerEmail,
       password,
-      phone: mobile,
+      phone: formattedPhone,
       role: 'viewer',
     });
 
@@ -965,8 +972,6 @@ const getPublicLiveFeed = async (req, res, next) => {
       const activeSession = creatorSessions.find(s => s.status === 'active');
       const latestSession = activeSession || creatorSessions.sort((a, b) => new Date(b.created_at || b.createdAt || 0) - new Date(a.created_at || a.createdAt || 0))[0];
 
-      // Format handle
-      const cleanUsername = String(c.username || 'creator').replace(/^@+/, '');
       const dynamicFollowers = followsMap.get(cid) !== undefined ? followsMap.get(cid) : parseInt(profile.followers_count || 0);
       const dynamicAnswered = answeredMap.get(cid) || 0;
       const dynamicPendingQueue = pendingQueueMap.get(cid) || 0;
@@ -975,20 +980,17 @@ const getPublicLiveFeed = async (req, res, next) => {
       return {
         creatorId: c.id,
         fullName: c.full_name || '',
-        username: `@${cleanUsername}`,
-        cleanUsername: cleanUsername,
         avatar: (c.profile_image && c.profile_image.trim()) || (profile.profile_image && profile.profile_image.trim()) || (profile.profileImage && profile.profileImage.trim()) || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
         bio: profile.bio || '',
         category: latestSession?.category || profile.category || 'Gaming',
-        minFee: parseFloat(profile.min_fee || latestSession?.min_donation_amount || 50),
         followersCount: dynamicFollowers,
-        rating: parseFloat(profile.rating || 4.85),
+        // rating: parseFloat(profile.rating || 4.85),
         answeredCount: dynamicAnswered,
         pendingQueue: dynamicPendingQueue,
         totalQuestions: dynamicTotalQuestions,
         isVerified: profile.is_verified !== false,
-        paidMailEnabled: profile.paid_mail_enabled !== false,
-        paidMailLink: profile.paid_mail_link || null,
+        // paidMailEnabled: profile.paid_mail_enabled !== false,
+        // paidMailLink: profile.paid_mail_link || null,
         vipMembershipEnabled: profile.vip_membership_enabled !== false,
         vipMembershipLink: profile.vip_membership_link || null,
         isLive: !!activeSession,

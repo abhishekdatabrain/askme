@@ -44,7 +44,38 @@ const normalizeCreatorInput = (body = {}, query = {}, params = {}) => {
   };
 };
 
+/**
+ * Normalizes a mobile number so it is always stored with a country code (default +91)
+ * and returns all common format variants for duplicate checking.
+ */
+const normalizeMobileWithCountryCode = (rawMobile, countryCode = "+91") => {
+  if (!rawMobile || !String(rawMobile).trim()) {
+    return { formatted: null, variants: [] };
+  }
+  const digits = String(rawMobile).replace(/\D/g, "");
+  if (digits.length < 10) {
+    const trimmed = String(rawMobile).trim();
+    return { formatted: trimmed, variants: [trimmed] };
+  }
+  const ccDigits = String(countryCode || "91").replace(/\D/g, "") || "91";
+  const last10 = digits.slice(-10);
+  const formatted = digits.length === 10 ? `+${ccDigits}${digits}` : `+${digits}`;
+  const variants = Array.from(
+    new Set([
+      formatted,
+      formatted.replace(/^\+/, ""),
+      `${ccDigits}${last10}`,
+      `+${ccDigits}${last10}`,
+      last10,
+      `91${last10}`,
+      `+91${last10}`,
+    ])
+  );
+  return { formatted, variants };
+};
+
 module.exports = {
   getAuthenticatedCreatorId,
   normalizeCreatorInput,
+  normalizeMobileWithCountryCode,
 };

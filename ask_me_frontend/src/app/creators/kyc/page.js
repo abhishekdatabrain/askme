@@ -95,6 +95,19 @@ export default function CreatorKycPage() {
     const [isNameLocked, setIsNameLocked] = useState(false);
     const [isMobileLocked, setIsMobileLocked] = useState(true);
 
+    // YouTube OAuth Connection State
+    const [youtubeConnection, setYoutubeConnection] = useState({
+        isConnected: false,
+        hasPendingSelection: false,
+        hasNoChannel: false,
+        permissionRequired: true,
+        statusReason: null,
+        channel: null,
+        availableChannels: [],
+    });
+    const [isYoutubeLoading, setIsYoutubeLoading] = useState(true);
+    const [youtubeNotice, setYoutubeNotice] = useState('');
+
     const socialPlatforms = [
         { value: 'youtube', label: 'YouTube Channel', icon: '▶' },
         { value: 'instagram', label: 'Instagram Handle', icon: '📸' },
@@ -758,7 +771,7 @@ export default function CreatorKycPage() {
             }
         }
 
-        const initialYtHandle = user.youtubeChannel || (user.username ? `@${user.username.replace(/^@+/, '')}` : '');
+        const initialYtHandle = user.youtubeChannel || '';
 
         setFormData(prev => {
             const currentLinks = [...(prev.socialLinks || [])];
@@ -849,7 +862,69 @@ export default function CreatorKycPage() {
             }
         };
 
-        // Check for DigiLocker Redirect Callback params
+        // Hydrate immediately if Google Login already returned verified YouTube channel metadata
+        if (user.youtubeConnection && user.youtubeConnection.isConnected && user.youtubeConnection.channel?.channelUrl) {
+            const preConn = user.youtubeConnection;
+            setYoutubeConnection({
+                isConnected: true,
+                hasPendingSelection: !!preConn.hasPendingSelection,
+                hasNoChannel: false,
+                permissionRequired: false,
+                statusReason: preConn.statusReason || null,
+                channel: preConn.channel,
+                availableChannels: Array.isArray(preConn.availableChannels) ? preConn.availableChannels : [],
+            });
+        }
+
+        // Fetch YouTube OAuth Connection Status from Backend (auto-refreshes & auto-populates)
+        const fetchYoutubeStatus = async () => {
+            try {
+                setIsYoutubeLoading(true);
+                const ytRes = await fetch(API_ENDPOINTS.CREATORS.YOUTUBE_STATUS, {
+                    headers: savedToken ? { Authorization: `Bearer ${savedToken}` } : {},
+                });
+                if (ytRes.ok) {
+                    const ytData = await ytRes.json();
+                    const conn = ytData.data || {};
+                    setYoutubeConnection({
+                        isConnected: !!conn.isConnected,
+                        hasPendingSelection: !!conn.hasPendingSelection,
+                        hasNoChannel: !!conn.hasNoChannel,
+                        permissionRequired: conn.permissionRequired !== false,
+                        statusReason: conn.statusReason || null,
+                        channel: conn.channel || null,
+                        availableChannels: Array.isArray(conn.availableChannels) ? conn.availableChannels : [],
+                    });
+                    if (conn.isConnected && conn.channel?.channelUrl) {
+                        const verifiedUrl = conn.channel.channelUrl || conn.channel.youtubeHandle || '';
+                        setYoutubeNotice('');
+                        setFormData(prev => {
+                            const currentLinks = [...(prev.socialLinks || [])];
+                            const ytIdx = currentLinks.findIndex(l => (l.platform || '').toLowerCase() === 'youtube');
+                            if (ytIdx >= 0) {
+                                currentLinks[ytIdx] = { ...currentLinks[ytIdx], link: verifiedUrl };
+                            } else {
+                                currentLinks.unshift({ platform: 'youtube', link: verifiedUrl });
+                            }
+                            return { ...prev, socialLinks: currentLinks, youtubeUrl: verifiedUrl };
+                        });
+                    } else if (conn.hasPendingSelection && Array.isArray(conn.availableChannels) && conn.availableChannels.length > 1) {
+                        setYoutubeNotice('Multiple YouTube channels were found on this Google account. Please select your channel below.');
+                    } else if (conn.hasNoChannel) {
+                        setYoutubeNotice('No YouTube channel was found for this Google account.');
+                    } else if (conn.statusReason === 'permission_revoked' || conn.statusReason === 'permission_missing') {
+                        setYoutubeNotice(conn.message || 'YouTube authorization expired or missing. Click Connect YouTube Channel or enter your URL manually.');
+                    }
+                }
+            } catch (err) {
+                console.warn('YouTube status fetch note:', err.message);
+            } finally {
+                setIsYoutubeLoading(false);
+            }
+        };
+        fetchYoutubeStatus();
+
+        // Check for DigiLocker & YouTube OAuth Redirect Callback params
         if (typeof window !== 'undefined') {
             const urlParams = new URLSearchParams(window.location.search);
             const digiVerifId = urlParams.get('digilocker_verification_id') || urlParams.get('verification_id');
@@ -857,10 +932,133 @@ export default function CreatorKycPage() {
                 setStep(2);
                 handleVerifyDigiLockerCallback(digiVerifId);
             }
+
+            const ytStatusParam = urlParams.get('youtube');
+            if (ytStatusParam) {
+                if (ytStatusParam === 'connected') {
+                    setYoutubeNotice('');
+                    toast.success('YouTube channel connected and auto-populated!', 'YouTube Connected');
+                } else if (ytStatusParam === 'select_channel') {
+                    setYoutubeNotice('Multiple YouTube channels were found on this Google account. Please select your channel below.');
+                    toast.info('Multiple channels found. Please choose your channel.', 'Select YouTube Channel');
+                } else if (ytStatusParam === 'no_channel') {
+                    setYoutubeNotice('No YouTube channel was found for this Google account.');
+                } else if (ytStatusParam === 'denied') {
+                    setYoutubeNotice('YouTube authorization was cancelled. You can connect later or enter your channel URL manually.');
+                } else if (ytStatusParam === 'error') {
+                    setYoutubeNotice(urlParams.get('reason') || 'Unable to connect YouTube channel. Please try again or enter your URL manually.');
+                }
+                const cleanUrl = window.location.pathname;
+                window.history.replaceState({}, '', cleanUrl);
+            }
         }
 
         checkKycStatus();
     }, []);
+
+    const applyConnectedYoutubeUrl = (url) => {
+        setFormData(prev => {
+            const currentLinks = [...(prev.socialLinks || [])];
+            const ytIdx = currentLinks.findIndex(l => (l.platform || '').toLowerCase() === 'youtube');
+            if (ytIdx >= 0) {
+                currentLinks[ytIdx] = { ...currentLinks[ytIdx], link: url || '' };
+            } else if (url) {
+                currentLinks.unshift({ platform: 'youtube', link: url });
+            }
+            return { ...prev, socialLinks: currentLinks, youtubeUrl: url || '' };
+        });
+    };
+
+    const handleConnectYoutube = async (forceChange = false) => {
+        try {
+            setIsYoutubeLoading(true);
+            setYoutubeNotice('');
+            const url = forceChange
+                ? `${API_ENDPOINTS.CREATORS.YOUTUBE_AUTH_URL}?force=true`
+                : API_ENDPOINTS.CREATORS.YOUTUBE_AUTH_URL;
+            const res = await fetch(url, {
+                headers: token ? { Authorization: `Bearer ${token}` } : {},
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || data.status !== 'success') {
+                throw new Error(data.message || 'Failed to initiate YouTube authorization.');
+            }
+            if (data.data?.alreadyConnected && data.data?.connection) {
+                const conn = data.data.connection;
+                setYoutubeConnection(conn);
+                if (conn.channel?.channelUrl) {
+                    applyConnectedYoutubeUrl(conn.channel.channelUrl);
+                }
+                toast.success('Existing YouTube connection verified.', 'YouTube Connected');
+                return;
+            }
+            if (data.data?.authUrl) {
+                window.location.href = data.data.authUrl;
+            }
+        } catch (err) {
+            setYoutubeNotice(err.message || 'Unable to start YouTube authorization.');
+            toast.error(err.message || 'YouTube connection failed.', 'YouTube Error');
+        } finally {
+            setIsYoutubeLoading(false);
+        }
+    };
+
+    const handleSelectYoutubeChannel = async (channelId) => {
+        try {
+            setIsYoutubeLoading(true);
+            setYoutubeNotice('');
+            const res = await fetch(API_ENDPOINTS.CREATORS.YOUTUBE_SELECT_CHANNEL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                },
+                body: JSON.stringify({ channelId }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || data.status !== 'success') {
+                throw new Error(data.message || 'Failed to select YouTube channel.');
+            }
+            const conn = data.data || {};
+            setYoutubeConnection(conn);
+            if (conn.channel?.channelUrl) {
+                applyConnectedYoutubeUrl(conn.channel.channelUrl);
+            }
+            toast.success('YouTube channel connected!', 'Channel Selected');
+        } catch (err) {
+            setYoutubeNotice(err.message);
+            toast.error(err.message, 'Selection Error');
+        } finally {
+            setIsYoutubeLoading(false);
+        }
+    };
+
+    const handleDisconnectYoutube = async () => {
+        try {
+            setIsYoutubeLoading(true);
+            const res = await fetch(API_ENDPOINTS.CREATORS.YOUTUBE_DISCONNECT, {
+                method: 'POST',
+                headers: token ? { Authorization: `Bearer ${token}` } : {},
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || data.status !== 'success') {
+                throw new Error(data.message || 'Failed to disconnect YouTube channel.');
+            }
+            setYoutubeConnection({
+                isConnected: false,
+                hasPendingSelection: false,
+                channel: null,
+                availableChannels: [],
+            });
+            setYoutubeNotice('');
+            applyConnectedYoutubeUrl('');
+            toast.info('YouTube channel disconnected. You can connect another channel or enter a URL manually.', 'Disconnected');
+        } catch (err) {
+            toast.error(err.message, 'Disconnect Failed');
+        } finally {
+            setIsYoutubeLoading(false);
+        }
+    };
 
     const handleInputChange = (field, value) => {
         let cleanValue = value;
@@ -1498,14 +1696,143 @@ export default function CreatorKycPage() {
                                                     Social Media & Channel Links
                                                 </h4>
                                             </div>
-                                            <button
-                                                type="button"
-                                                onClick={handleAddSocialLink}
-                                                className="text-[11px] font-extrabold text-[#EB1000] hover:underline flex items-center gap-1 cursor-pointer"
-                                            >
-                                                + Add Link
-                                            </button>
+                                            <div className="flex items-center gap-3">
+                                                {isYoutubeLoading ? (
+                                                    <span className={`text-[11px] font-semibold flex items-center gap-1.5 ${theme === 'light' ? 'text-slate-500' : 'text-[#8B8B96]'}`}>
+                                                        <RefreshCw className="h-3 w-3 animate-spin" />
+                                                        <span>Syncing YouTube...</span>
+                                                    </span>
+                                                ) : (!youtubeConnection.isConnected && !youtubeConnection.hasPendingSelection) && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={isYoutubeLoading}
+                                                        onClick={() => handleConnectYoutube(false)}
+                                                        className="px-3 py-1 rounded-lg bg-[#EB1000] hover:bg-[#CC0E00] text-white text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                                                    >
+                                                        <span>▶</span>
+                                                        <span>Connect YouTube Channel</span>
+                                                    </button>
+                                                )}
+                                                <button
+                                                    type="button"
+                                                    onClick={handleAddSocialLink}
+                                                    className="text-[11px] font-extrabold text-[#EB1000] hover:underline flex items-center gap-1 cursor-pointer"
+                                                >
+                                                    + Add Link
+                                                </button>
+                                            </div>
                                         </div>
+
+                                        {/* YouTube OAuth Notice / Error / No Channel */}
+                                        {youtubeNotice && (
+                                            <div className={`p-3 rounded-xl border text-xs flex items-start gap-2 ${theme === 'light' ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-amber-950/30 border-amber-500/30 text-amber-300'}`}>
+                                                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                                                <span>{youtubeNotice}</span>
+                                            </div>
+                                        )}
+
+                                        {/* Connected YouTube Channel Preview Card */}
+                                        {youtubeConnection.isConnected && youtubeConnection.channel && (
+                                            <div className={`p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${theme === 'light' ? 'bg-white border-emerald-200' : 'bg-[#101018] border-emerald-500/30'}`}>
+                                                <div className="flex items-center gap-3 min-w-0">
+                                                    {youtubeConnection.channel.thumbnailUrl ? (
+                                                        <img
+                                                            src={youtubeConnection.channel.thumbnailUrl}
+                                                            alt={youtubeConnection.channel.channelName}
+                                                            className="w-11 h-11 rounded-full object-cover border border-emerald-500/40 shrink-0"
+                                                        />
+                                                    ) : (
+                                                        <div className="w-11 h-11 rounded-full bg-[#EB1000]/15 text-[#EB1000] flex items-center justify-center font-black text-sm shrink-0">
+                                                            ▶
+                                                        </div>
+                                                    )}
+                                                    <div className="min-w-0">
+                                                        <div className="flex items-center gap-2 flex-wrap">
+                                                            <p className={`text-xs font-extrabold truncate ${theme === 'light' ? 'text-[#0F172A]' : 'text-white'}`}>
+                                                                {youtubeConnection.channel.channelName}
+                                                            </p>
+                                                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 inline-flex items-center gap-1">
+                                                                <CheckCircle2 className="h-3 w-3" /> Connected
+                                                            </span>
+                                                        </div>
+                                                        <div className={`text-[11px] flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 ${theme === 'light' ? 'text-slate-600' : 'text-[#8B8B96]'}`}>
+                                                            {youtubeConnection.channel.youtubeHandle && (
+                                                                <span className="font-mono font-semibold">{youtubeConnection.channel.youtubeHandle}</span>
+                                                            )}
+                                                            <span>• {Number(youtubeConnection.channel.subscriberCount || 0).toLocaleString()} subscribers</span>
+                                                            <span>• {Number(youtubeConnection.channel.videoCount || 0).toLocaleString()} videos</span>
+                                                        </div>
+                                                        {youtubeConnection.channel.channelUrl && (
+                                                            <a
+                                                                href={youtubeConnection.channel.channelUrl}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="text-[11px] text-[#EB1000] hover:underline inline-flex items-center gap-1 mt-0.5 truncate max-w-full"
+                                                            >
+                                                                <span className="truncate">{youtubeConnection.channel.channelUrl}</span>
+                                                                <ExternalLink className="h-3 w-3 shrink-0" />
+                                                            </a>
+                                                        )}
+                                                    </div>
+                                                </div>
+
+                                                <div className="flex items-center gap-2 shrink-0">
+                                                    <button
+                                                        type="button"
+                                                        disabled={isYoutubeLoading}
+                                                        onClick={() => handleConnectYoutube(true)}
+                                                        className={`px-3 py-1.5 rounded-lg border text-[11px] font-bold transition cursor-pointer disabled:opacity-50 ${theme === 'light' ? 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100' : 'bg-[#1C1C26] border-[#2A2A3E] text-white hover:bg-[#262634]'}`}
+                                                    >
+                                                        Change Channel
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        disabled={isYoutubeLoading}
+                                                        onClick={handleDisconnectYoutube}
+                                                        className={`px-3 py-1.5 rounded-lg border text-[11px] font-bold transition cursor-pointer disabled:opacity-50 ${theme === 'light' ? 'bg-red-50 border-red-200 text-red-600 hover:bg-red-100' : 'bg-red-950/30 border-red-500/30 text-red-400 hover:bg-red-950/50'}`}
+                                                    >
+                                                        Disconnect
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Multi-Channel Selector */}
+                                        {!youtubeConnection.isConnected && youtubeConnection.hasPendingSelection && youtubeConnection.availableChannels.length > 1 && (
+                                            <div className={`p-3.5 rounded-xl border space-y-2.5 ${theme === 'light' ? 'bg-white border-[#E2E8F0]' : 'bg-[#101018] border-[#2A2A3E]'}`}>
+                                                <p className={`text-xs font-extrabold ${theme === 'light' ? 'text-[#0F172A]' : 'text-white'}`}>
+                                                    Select Your YouTube Channel
+                                                </p>
+                                                <div className="space-y-2">
+                                                    {youtubeConnection.availableChannels.map((ch) => (
+                                                        <div
+                                                            key={ch.channelId}
+                                                            className={`p-2.5 rounded-xl border flex items-center justify-between gap-3 ${theme === 'light' ? 'bg-[#F8FAFC] border-[#E2E8F0]' : 'bg-[#181826] border-[#2A2A3E]'}`}
+                                                        >
+                                                            <div className="flex items-center gap-2.5 min-w-0">
+                                                                {ch.thumbnailUrl && (
+                                                                    <img src={ch.thumbnailUrl} alt={ch.channelName} className="w-9 h-9 rounded-full object-cover shrink-0" />
+                                                                )}
+                                                                <div className="min-w-0">
+                                                                    <p className={`text-xs font-bold truncate ${theme === 'light' ? 'text-[#0F172A]' : 'text-white'}`}>{ch.channelName}</p>
+                                                                    <p className={`text-[11px] truncate ${theme === 'light' ? 'text-slate-500' : 'text-[#8B8B96]'}`}>
+                                                                        {ch.youtubeHandle || ch.channelId} • {Number(ch.subscriberCount || 0).toLocaleString()} subs • {Number(ch.videoCount || 0).toLocaleString()} videos
+                                                                    </p>
+                                                                </div>
+                                                            </div>
+                                                            <button
+                                                                type="button"
+                                                                disabled={isYoutubeLoading}
+                                                                onClick={() => handleSelectYoutubeChannel(ch.channelId)}
+                                                                className="px-3 py-1.5 rounded-lg bg-[#EB1000] hover:bg-[#CC0E00] text-white text-[11px] font-bold transition shrink-0 cursor-pointer disabled:opacity-50"
+                                                            >
+                                                                Select
+                                                            </button>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
 
                                         <div className="space-y-3">
                                             {(formData.socialLinks || []).map((item, idx) => (

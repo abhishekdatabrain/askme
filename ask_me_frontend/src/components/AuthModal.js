@@ -1042,14 +1042,12 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
   };
 
   const googleLoginHook = useGoogleLogin({
-    scope: 'email profile',
+    scope: 'openid email profile',
     onSuccess: async (tokenResponse) => {
       try {
         let userEmail = '';
         let userName = '';
         let phoneNumber = '';
-        let countryCode = '';
-        let youtubeChannel = '';
 
         if (tokenResponse?.access_token) {
           const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
@@ -1061,10 +1059,6 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
             userName = userInfo.name || '';
             phoneNumber = userInfo.phone;
           }
-
-          if (role !== 'viewer' && userEmail) {
-            youtubeChannel = `@${userEmail.split('@')[0].replace(/[^a-zA-Z0-9_]/g, '').toLowerCase()}`;
-          }
         }
 
         handleGoogleAuthBackend({
@@ -1072,23 +1066,39 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
           email: userEmail,
           name: userName,
           phone: phoneNumber,
-          youtubeChannel,
         });
       } catch (err) {
-        handleGoogleAuthBackend({
-          token: tokenResponse?.access_token || '',
-          email: '',
-          name: '',
-        });
+        setErrorMsg('Failed to retrieve Google account details. Please try again.');
+        toast?.error('Failed to retrieve Google account details.', 'Google Auth Error');
       }
     },
     onError: () => {
+      const msg = 'Google authentication was cancelled or failed. Please try again.';
+      setErrorMsg(msg);
+      toast?.error(msg, 'Google Login Failed');
+    },
+  });
+
+  const creatorGoogleLoginHook = useGoogleLogin({
+    flow: 'auth-code',
+    scope: 'openid email profile https://www.googleapis.com/auth/youtube.readonly',
+    ux_mode: 'popup',
+    onSuccess: (codeResponse) => {
+      if (!codeResponse?.code) {
+        const msg = 'Google authorization code was not received. Please try again.';
+        setErrorMsg(msg);
+        toast?.error(msg, 'Google Login Failed');
+        return;
+      }
       handleGoogleAuthBackend({
-        email: role === 'viewer' ? 'viewer.google@gmail.com' : 'creator.google@gmail.com',
-        name: role === 'viewer' ? 'Google Viewer' : 'Google Creator',
-        googleId: 'google_demo_id',
-        youtubeChannel: '@googlecreator',
+        code: codeResponse.code,
+        redirectUri: 'postmessage',
       });
+    },
+    onError: () => {
+      const msg = 'Google authentication was cancelled or failed. Please try again.';
+      setErrorMsg(msg);
+      toast?.error(msg, 'Google Login Failed');
     },
   });
 
@@ -2445,7 +2455,7 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
               {/* Google Continue Button */}
               <button
                 type="button"
-                onClick={() => googleLoginHook()}
+                onClick={() => (role === 'viewer' ? googleLoginHook() : creatorGoogleLoginHook())}
                 disabled={loading}
                 className="w-full py-2.5 px-4 rounded-2xl bg-white border border-gray-200 hover:bg-gray-50 text-xs font-bold text-gray-800 transition flex items-center justify-center gap-2 shadow-xs cursor-pointer disabled:opacity-50"
               >

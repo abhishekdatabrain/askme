@@ -30,6 +30,7 @@ const SupportTicket = require("./SupportTicketModel");
 const LegalPolicy = require("./LegalPolicyModel");
 const LegalPolicyVersion = require("./LegalPolicyVersionModel");
 const UserPolicyConsent = require("./UserPolicyConsentModel");
+const CreatorYouTubeConnection = require("./CreatorYouTubeConnectionModel");
 
 // Creator & Support Tickets
 Creator.hasMany(SupportTicket, { foreignKey: "creator_id", as: "supportTickets" });
@@ -153,6 +154,10 @@ UserPolicyConsent.belongsTo(LegalPolicy, { foreignKey: "policy_id", as: "policy"
 UserPolicyConsent.belongsTo(LegalPolicyVersion, { foreignKey: "policy_version_id", as: "versionDetails" });
 LegalPolicyVersion.hasMany(UserPolicyConsent, { foreignKey: "policy_version_id", as: "consents" });
 
+// Creator & YouTube OAuth Connection
+Creator.hasOne(CreatorYouTubeConnection, { foreignKey: "creator_id", as: "youtubeConnection" });
+CreatorYouTubeConnection.belongsTo(Creator, { foreignKey: "creator_id", as: "creator" });
+
 module.exports = {
   Admin,
   AdminRefreshToken,
@@ -187,4 +192,5 @@ module.exports = {
   LegalPolicy,
   LegalPolicyVersion,
   UserPolicyConsent,
+  CreatorYouTubeConnection,
 };

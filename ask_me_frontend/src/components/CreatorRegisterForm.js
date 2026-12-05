@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useToast } from '@/context/ToastContext';
 import { setCreatorSession } from '@/utils/cookies';
 import Logo from '@/components/Logo';
+import AgeConfirmationCheckbox from './AgeConfirmationCheckbox';
 
 import {
   User,
@@ -40,6 +41,8 @@ export default function CreatorRegisterForm({ onClose, onComplete }) {
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isAgeConfirmed, setIsAgeConfirmed] = useState(false);
+  const [ageError, setAgeError] = useState('');
 
   // Form State
   const [formData, setFormData] = useState({
@@ -320,13 +323,24 @@ export default function CreatorRegisterForm({ onClose, onComplete }) {
       return;
     }
 
+    if (!isAgeConfirmed) {
+      const errText = 'You must confirm that you are 18+ to register.';
+      setAgeError(errText);
+      setErrorMsg(errText);
+      toast.error(errText, 'Age Confirmation Required');
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
       const response = await fetch(API_ENDPOINTS.CREATORS.REGISTER, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          ...formData,
+          isAgeConfirmed: true,
+        }),
       });
 
       const data = await response.json().catch(() => ({}));
@@ -743,6 +757,22 @@ export default function CreatorRegisterForm({ onClose, onComplete }) {
                     </div>
                   ))}
                 </div>
+
+                <AgeConfirmationCheckbox
+                  id="creator-register-age-confirm"
+                  variant="dark"
+                  checked={isAgeConfirmed}
+                  error={ageError}
+                  onChange={(checked) => {
+                    setIsAgeConfirmed(checked);
+                    if (checked) {
+                      setAgeError('');
+                      if (errorMsg === 'You must confirm that you are 18+ to register.') {
+                        setErrorMsg('');
+                      }
+                    }
+                  }}
+                />
 
                 <div className="flex items-center gap-3 pt-2">
                   <button

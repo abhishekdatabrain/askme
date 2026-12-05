@@ -353,8 +353,8 @@ const verifyAadhaarOtp = async ({ otp, refId, aadhaarNumber = '', name = '' }) =
             success: false,
             verified: false,
             aadhaarNumber: maskedAadhaar,
-            registeredName: aadhaarName,
-            message: `Name Mismatch: Aadhaar Holder Name ("${aadhaarName}") does not match your registered name ("${name}"). Verification failed.`,
+            registeredName: '',
+            message: `Name Mismatch: Aadhaar Holder Name does not match your registered name ("${name}"). Verification failed.`,
           };
         }
       }
@@ -401,12 +401,12 @@ const verifyAadhaar = async ({ aadhaarNumber, name = '' }) => {
     return { success: false, message: 'Invalid Aadhaar Card format. Must be a 12-digit number.' };
   }
 
-  const registeredName = (name || 'ABHISHEK RAUSHAN').toUpperCase();
+  const registeredName = (name).toUpperCase();
   return {
     success: true,
     verified: true,
     registeredName,
-    dob: '1998-05-15',
+    dob: '',
     maskedAadhaar: `XXXXXXXX${cleanAadhaar.slice(-4)}`,
     referenceId: `CF-AADHAAR-${Date.now()}`,
     message: 'Aadhaar Card verified successfully.',

@@ -60,7 +60,14 @@ const registerCreatorService = async (data) => {
     socialLinks,
     bio,
     category,
+    isAgeConfirmed,
   } = data;
+
+  if (isAgeConfirmed !== true) {
+    const err = new Error("You must confirm that you are 18+ to register.");
+    err.statusCode = 400;
+    throw err;
+  }
 
   const fullName = `${firstname || ''} ${lastname || ''}`.trim() || data.fullName || data.full_name;
   const creatorName = (fullName || "").trim();
@@ -148,6 +155,8 @@ const registerCreatorService = async (data) => {
         profile_image: avatarUrl,
         country: creatorCountry,
         status: "pending",
+        is_age_confirmed: true,
+        age_confirmed_at: new Date(),
       },
       { transaction }
     );

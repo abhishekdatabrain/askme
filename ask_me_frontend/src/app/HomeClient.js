@@ -724,11 +724,11 @@ export default function Home() {
   });
 
   return (
-    <div className="min-h-screen bg-[#07070C] text-[#F3F3F8] font-sans selection:bg-[#EB1000] selection:text-white">
+    <div className="min-h-screen bg-[#07070C] text-[#F3F3F8] font-sans selection:bg-[#EB1000] selection:text-white overflow-x-hidden">
       {/* Top Floating Pill Header Navbar */}
       <LandingNavbar />
 
-      <main className="pt-24 pb-20 space-y-20">
+      <main className="pt-20 sm:pt-24 pb-16 sm:pb-20 space-y-14 sm:space-y-20">
         {/* ========================================================================= */}
         {/* SECTION 1: HERO SECTION & INTERACTIVE SHOWCASE SLIDER */}
         {/* ========================================================================= */}
@@ -737,12 +737,12 @@ export default function Home() {
           <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[950px] h-[550px] bg-gradient-to-tr from-[#EB1000]/25 via-[#EB1000]/5 to-transparent blur-[170px] pointer-events-none rounded-full"></div>
 
           {/* Hero View Switcher Pills */}
-          <div className="flex items-center justify-center gap-2 mb-6 relative z-20">
+          <div className="flex flex-wrap items-center justify-center gap-2 px-3 mb-5 sm:mb-6 relative z-20">
             <button
               type="button"
               onClick={() => setMainHeroSlide(0)}
-              className={`px-4 py-1.5 rounded-full text-xs font-mono font-bold transition-all duration-300 cursor-pointer ${mainHeroSlide === 0
-                ? 'bg-[#EB1000] text-white shadow-lg shadow-[#EB1000]/30 scale-105'
+              className={`px-3 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-xs font-mono font-bold whitespace-nowrap transition-all duration-300 cursor-pointer ${mainHeroSlide === 0
+                ? 'bg-[#EB1000] text-white shadow-lg shadow-[#EB1000]/30 sm:scale-105'
                 : 'bg-[#14141F] border border-[#222234] text-[#8E8E9F] hover:text-white hover:border-[#EB1000]/40'
                 }`}
             >
@@ -751,8 +751,8 @@ export default function Home() {
             <button
               type="button"
               onClick={() => setMainHeroSlide(1)}
-              className={`px-4 py-1.5 rounded-full text-xs font-mono font-bold transition-all duration-300 cursor-pointer ${mainHeroSlide === 1
-                ? 'bg-[#EB1000] text-white shadow-lg shadow-[#EB1000]/30 scale-105'
+              className={`px-3 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-xs font-mono font-bold whitespace-nowrap transition-all duration-300 cursor-pointer ${mainHeroSlide === 1
+                ? 'bg-[#EB1000] text-white shadow-lg shadow-[#EB1000]/30 sm:scale-105'
                 : 'bg-[#14141F] border border-[#222234] text-[#8E8E9F] hover:text-white hover:border-[#EB1000]/40'
                 }`}
             >
@@ -769,27 +769,27 @@ export default function Home() {
                 style={{ transform: `translateX(-${mainHeroSlide * 50}%)` }}
               >
                 {/* HERO SLIDE 0: Centered Discovery Hero */}
-                <div className="w-1/2 shrink-0 px-2 sm:px-8 text-center space-y-7">
+                <div className="w-1/2 shrink-0 px-1 sm:px-8 text-center space-y-5 sm:space-y-7">
                   {/* Headline with solid red pill badge */}
-                  <h1 className="text-4xl sm:text-6xl lg:text-[70px] xl:text-[75px] font-heading font-black tracking-tight text-white max-w-5xl mx-auto leading-[1.15]">
+                  <h1 className="text-[28px] min-[400px]:text-[34px] sm:text-6xl lg:text-[70px] xl:text-[75px] font-heading font-black tracking-tight text-white max-w-5xl mx-auto leading-[1.15]">
                     The Creator Discovery &amp;{' '}
-                    <span className="relative inline-block px-5 sm:px-6 py-1.5 sm:py-2 rounded-2xl text-red-500 font-heading font-black align-middle my-1">
+                    <span className="relative inline-block px-2 sm:px-6 py-0.5 sm:py-2 rounded-2xl text-red-500 font-heading font-black align-middle my-0.5 sm:my-1">
                       Audience Engagement
-                    </span>
+                    </span>{' '}
                     Platform
                   </h1>
 
                   {/* Subtitle Body Text */}
-                  <p className="text-[16px] sm:text-[18px] lg:text-[20px] text-[#9A9AB0] max-w-3xl mx-auto font-medium leading-relaxed">
+                  <p className="text-[14px] sm:text-[18px] lg:text-[20px] text-[#9A9AB0] max-w-3xl mx-auto font-medium leading-relaxed px-1 sm:px-0">
                     Connect directly with top creators during live streams and offline. Meaningful questions get a place in a dedicated creator queue — never buried in chat noise.
                   </p>
 
                   {/* 3 CTA Buttons */}
-                  <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 pt-2">
+                  <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-3.5 pt-1 sm:pt-2">
                     <button
                       type="button"
                       onClick={() => openAuthModal('creator', 'login')}
-                      className="w-full sm:w-auto px-8 py-4 rounded-full bg-gradient-to-r from-[#EB1000] to-[#CC0E00] text-white text-[16px] font-bold shadow-xl shadow-[#EB1000]/35 hover:scale-[1.02] transition-all flex items-center justify-center gap-2 group cursor-pointer"
+                      className="w-full sm:w-auto px-7 sm:px-8 py-3.5 sm:py-4 rounded-full bg-gradient-to-r from-[#EB1000] to-[#CC0E00] text-white text-[14px] sm:text-[16px] font-bold shadow-xl shadow-[#EB1000]/35 hover:scale-[1.02] transition-all flex items-center justify-center gap-2 group cursor-pointer"
                     >
                       <span className="text-[#FFD60A]">★</span>
                       <span>Become a Creator</span>
@@ -799,7 +799,7 @@ export default function Home() {
                     <button
                       type="button"
                       onClick={() => openAuthModal('viewer', 'login')}
-                      className="w-full sm:w-auto px-8 py-4 rounded-full bg-[#161622] border border-[#27273A] text-white text-[16px] font-semibold hover:bg-[#1E1E2E] hover:border-[#383850] transition-all flex items-center justify-center gap-2 cursor-pointer"
+                      className="w-full sm:w-auto px-7 sm:px-8 py-3.5 sm:py-4 rounded-full bg-[#161622] border border-[#27273A] text-white text-[14px] sm:text-[16px] font-semibold hover:bg-[#1E1E2E] hover:border-[#383850] transition-all flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <User className="h-4 w-4 text-[#A0A0B2]" />
                       <span>Join as a Viewer</span>
@@ -807,7 +807,7 @@ export default function Home() {
 
                     <a
                       href="/live-streams"
-                      className="w-full sm:w-auto px-8 py-4 rounded-full bg-[#161622] border border-[#27273A] text-white text-[16px] font-semibold hover:bg-[#1E1E2E] hover:border-[#383850] transition-all flex items-center justify-center gap-2"
+                      className="w-full sm:w-auto px-7 sm:px-8 py-3.5 sm:py-4 rounded-full bg-[#161622] border border-[#27273A] text-white text-[14px] sm:text-[16px] font-semibold hover:bg-[#1E1E2E] hover:border-[#383850] transition-all flex items-center justify-center gap-2"
                     >
                       <ShoppingBag className="h-4 w-4 text-[#A0A0B2]" />
                       <span>Explore Live Sessions</span>
@@ -817,7 +817,7 @@ export default function Home() {
                 </div>
 
                 {/* HERO SLIDE 1: 2-Column Live Showcase Hero */}
-                <div className="w-1/2 shrink-0 px-2 sm:px-8">
+                <div className="w-1/2 shrink-0 px-1 sm:px-8">
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center text-left">
 
                     {/* LEFT COLUMN: HERO HEADLINE & ACTIONS */}
@@ -827,7 +827,7 @@ export default function Home() {
                         NEXT-GEN CREATOR &amp; AUDIENCE INTERACTION
                       </div>
 
-                      <h1 className="text-4xl sm:text-6xl lg:text-[62px] xl:text-[68px] font-heading font-black tracking-tight text-white leading-[1.08]">
+                      <h1 className="text-[32px] min-[400px]:text-4xl sm:text-6xl lg:text-[62px] xl:text-[68px] font-heading font-black tracking-tight text-white leading-[1.08]">
                         DON&apos;T JUST
                         WATCH.
                         <span className="text-[#EB1000]">ASK.</span>

@@ -33,6 +33,7 @@ import {
 import { API_ENDPOINTS, getMediaUrl, DEFAULT_AVATAR } from '@/config/api';
 import { getViewerToken, getViewerUser, setViewerSession, clearViewerSession, removeCookie } from '@/utils/cookies';
 import Logo from '@/components/Logo';
+import AgeConfirmationCheckbox from '@/components/AgeConfirmationCheckbox';
 import GoogleAuthProvider from '@/components/GoogleAuthProvider';
 import { useGoogleLogin } from '@react-oauth/google';
 import { getSocket } from '@/config/socket';
@@ -120,6 +121,8 @@ function ViewerPaymentContent() {
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regMobile, setRegMobile] = useState('');
+  const [isAgeConfirmed, setIsAgeConfirmed] = useState(false);
+  const [ageError, setAgeError] = useState('');
 
   useEffect(() => {
     // Auto-detect logged-in viewer account
@@ -482,6 +485,13 @@ function ViewerPaymentContent() {
       return;
     }
 
+    if (!isAgeConfirmed) {
+      const msg = 'You must confirm that you are 18+ to register.';
+      setAgeError(msg);
+      setAuthError(msg);
+      return;
+    }
+
     try {
       setAuthLoading(true);
       const res = await fetch(API_ENDPOINTS.VIEWERS.REGISTER, {
@@ -492,6 +502,7 @@ function ViewerPaymentContent() {
           email: regEmail,
           password: regPassword,
           mobile: regMobile || undefined,
+          isAgeConfirmed: true,
         }),
       });
 
@@ -1540,6 +1551,22 @@ function ViewerPaymentContent() {
                     className="w-full px-3.5 py-2 rounded-xl bg-[#0A0A0F] border border-[#1C1C26] text-xs text-white placeholder-[#8B8B96] focus:outline-none focus:border-[#00F5D4]"
                   />
                 </div>
+
+                <AgeConfirmationCheckbox
+                  id="pay-register-age-confirm"
+                  variant="dark"
+                  checked={isAgeConfirmed}
+                  error={ageError}
+                  onChange={(checked) => {
+                    setIsAgeConfirmed(checked);
+                    if (checked) {
+                      setAgeError('');
+                      if (authError === 'You must confirm that you are 18+ to register.') {
+                        setAuthError('');
+                      }
+                    }
+                  }}
+                />
 
                 <button
                   type="submit"

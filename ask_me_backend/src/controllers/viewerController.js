@@ -39,7 +39,13 @@ const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
  */
 const registerViewer = async (req, res, next) => {
   try {
-    const { name, fullName, firstname, lastname, email, password, mobile, phone, mobileNumber, phone_number, countryCode } = req.body;
+    const { name, fullName, firstname, lastname, email, password, mobile, phone, mobileNumber, phone_number, countryCode, isAgeConfirmed } = req.body;
+    if (isAgeConfirmed !== true) {
+      return res.status(400).json({
+        status: 'fail',
+        message: 'You must confirm that you are 18+ to register.',
+      });
+    }
     const viewerName = (name || fullName || `${firstname || ''} ${lastname || ''}`).trim();
     const viewerEmail = (email || '').trim().toLowerCase();
     const rawMobile = mobile || phone || mobileNumber || phone_number;
@@ -93,6 +99,8 @@ const registerViewer = async (req, res, next) => {
       password,
       phone: formattedPhone,
       role: 'viewer',
+      is_age_confirmed: true,
+      age_confirmed_at: new Date(),
     });
 
     // Trigger non-blocking asynchronous welcome email to viewer

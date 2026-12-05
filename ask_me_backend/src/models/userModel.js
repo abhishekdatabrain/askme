@@ -78,6 +78,15 @@ const User = sequelize.define(
       type: DataTypes.DATE,
       allowNull: true,
     },
+    is_age_confirmed: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+    },
+    age_confirmed_at: {
+      type: DataTypes.DATE,
+      allowNull: true,
+    },
   },
   {
     schema: process.env.SCHEMA || 'Abhishek',

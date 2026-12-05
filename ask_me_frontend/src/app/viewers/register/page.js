@@ -7,6 +7,7 @@ import { API_ENDPOINTS } from '@/config/api';
 import { setViewerSession } from '@/utils/cookies';
 import { useToast } from '@/context/ToastContext';
 import Logo from '@/components/Logo';
+import AgeConfirmationCheckbox from '@/components/AgeConfirmationCheckbox';
 
 export default function ViewerRegisterPage() {
   const { toast } = useToast();
@@ -21,6 +22,8 @@ export default function ViewerRegisterPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [isAgeConfirmed, setIsAgeConfirmed] = useState(false);
+  const [ageError, setAgeError] = useState('');
 
   // WhatsApp OTP Verification States
   const [regWaStep, setRegWaStep] = useState('idle'); // 'idle' | 'otp_sent' | 'verified'
@@ -165,6 +168,14 @@ export default function ViewerRegisterPage() {
       return;
     }
 
+    if (!isAgeConfirmed) {
+      const msg = 'You must confirm that you are 18+ to register.';
+      setAgeError(msg);
+      setErrorMessage(msg);
+      toast.error(msg, 'Age Confirmation Required');
+      return;
+    }
+
     try {
       setIsLoading(true);
       const res = await fetch(API_ENDPOINTS.VIEWERS.REGISTER, {
@@ -173,6 +184,7 @@ export default function ViewerRegisterPage() {
         body: JSON.stringify({
           ...formData,
           mobile: cleanMobile,
+          isAgeConfirmed: true,
         }),
       });
 
@@ -440,6 +452,23 @@ export default function ViewerRegisterPage() {
                 </div>
               )}
             </div>
+
+            {/* 18+ Mandatory Age Confirmation */}
+            <AgeConfirmationCheckbox
+              id="viewer-register-age-confirm"
+              variant="dark"
+              checked={isAgeConfirmed}
+              error={ageError}
+              onChange={(checked) => {
+                setIsAgeConfirmed(checked);
+                if (checked) {
+                  setAgeError('');
+                  if (errorMessage === 'You must confirm that you are 18+ to register.') {
+                    setErrorMessage('');
+                  }
+                }
+              }}
+            />
 
             {/* Submit Button */}
             <button

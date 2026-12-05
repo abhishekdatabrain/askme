@@ -36,23 +36,54 @@ const getTransporter = () => {
   return null;
 };
 
+const DEFAULT_EMAIL_LOGO_URL = "https://ask-me.live/logo.png";
+
 /**
- * Get logo attachment for inline CID embedding in emails
+ * Resolve publicly accessible HTTPS URL for the AskMe email logo.
+ * Never returns localhost or cid: so Gmail loads the logo inside the body without an attachment pill.
  */
-const getLogoAttachment = () => {
-  try {
-    const logoPath = path.join(__dirname, "../assets/logo.png");
-    if (fs.existsSync(logoPath)) {
-      return {
-        filename: "logo.png",
-        path: logoPath,
-        cid: "askmelogo",
-      };
-    }
-  } catch (e) {
-    console.warn("Logo attachment warning:", e.message);
+const getEmailLogoUrl = () => {
+  const configuredUrl = (process.env.EMAIL_LOGO_URL || "").trim();
+  if (/^https:\/\//i.test(configuredUrl)) {
+    return configuredUrl;
   }
-  return null;
+
+  const frontendUrl = (process.env.FRONTEND_URL || "").trim();
+  if (/^https:\/\//i.test(frontendUrl)) {
+    return `${frontendUrl.replace(/\/+$/, "")}/logo.png`;
+  }
+
+  return DEFAULT_EMAIL_LOGO_URL;
+};
+
+/**
+ * Reusable email-client-safe AskMe brand header using a publicly hosted HTTPS logo URL.
+ */
+const buildEmailBrandHeader = ({
+  href = "https://ask-me.live",
+  align = "center",
+  logoSize = 34,
+  fontSize = 24,
+} = {}) => {
+  const logoUrl = getEmailLogoUrl();
+  const safeHref = href || "https://ask-me.live";
+  const gap = logoSize >= 34 ? 10 : 8;
+  const tableAlignAttr = align === "left" ? "" : ' align="center" style="margin: 0 auto;"';
+
+  return `<a href="${safeHref}" style="text-decoration: none; display: inline-block;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0"${tableAlignAttr}>
+      <tr>
+        <td valign="middle" style="padding-right: ${gap}px;">
+          <img src="${logoUrl}" alt="AskMe Logo" width="${logoSize}" height="${logoSize}" style="display: block; width: ${logoSize}px; max-width: 100%; height: auto; border: 0; border-radius: 8px;" />
+        </td>
+        <td valign="middle">
+          <span class="brand-text" style="font-size: ${fontSize}px; font-weight: 900; color: #FFFFFF; letter-spacing: -0.5px; line-height: 1; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Helvetica, Arial, sans-serif;">
+            AskMe<span class="brand-red" style="color: #EB1000;">.live</span>
+          </span>
+        </td>
+      </tr>
+    </table>
+  </a>`;
 };
 
 /**
@@ -75,8 +106,8 @@ const buildWelcomeEmailHtml = ({ name, role }) => {
       <style>
         body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; background-color: #0A0A0F; color: #F5F5F7; margin: 0; padding: 40px 16px; -webkit-font-smoothing: antialiased; }
         .wrapper { width: 100%; max-width: 540px; margin: 0 auto; }
-        .brand-header { text-align: center; margin-bottom: 24px; }
-        .brand-text { font-size: 24px; font-weight: 900; color: #1C1C28; text-decoration: none; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+        .brand-header { text-align: left; margin-bottom: 24px; padding-bottom: 18px; border-bottom: 1px solid #1F1F2E; }
+        .brand-text { font-size: 24px; font-weight: 900; color: #FFFFFF; text-decoration: none; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; }
         .brand-red { color: #EB1000; }
         .card { background-color: #12121A; border: 1px solid #1C1C28; border-radius: 24px; padding: 40px 36px; box-shadow: 0 20px 50px rgba(0,0,0,0.6); }
         .title { font-size: 28px; font-weight: 900; color: #FFFFFF; margin: 0 0 14px 0; letter-spacing: -0.5px; line-height: 1.2; }
@@ -93,14 +124,10 @@ const buildWelcomeEmailHtml = ({ name, role }) => {
     </head>
     <body>
       <div class="wrapper">
-        <div class="brand-header">
-          <a href="${frontendUrl}" style="text-decoration: none;">
-            <img src="cid:askmelogo" alt="AskMe" style="height: 36px; vertical-align: middle; margin-right: 6px; border: 0;" />
-            <span class="brand-text">AskMe<span class="brand-red">.live</span></span>
-          </a>
-        </div>
-
-        <div class="card">
+        <div class="card" style="background-color: #12121A; border: 1px solid #1C1C28; border-radius: 24px; padding: 40px 36px;">
+          <div class="brand-header" style="text-align: left; margin-bottom: 24px; padding-bottom: 18px; border-bottom: 1px solid #1F1F2E;">
+            ${buildEmailBrandHeader({ href: frontendUrl, align: "left", logoSize: 34, fontSize: 24 })}
+          </div>
           <h1 class="title">Welcome to AskMe, ${recipientName}</h1>
           <p class="subtitle">
             Your creator account is ready. Share your AskMe link or QR code on your next stream, and every question lands in one queue &mdash; never buried in chat.
@@ -165,7 +192,7 @@ const buildWelcomeEmailHtml = ({ name, role }) => {
     <style>
       body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; background-color: #0A0A0F; color: #F5F5F7; margin: 0; padding: 40px 16px; -webkit-font-smoothing: antialiased; }
       .wrapper { width: 100%; max-width: 540px; margin: 0 auto; }
-      .brand-header { text-align: center; margin-bottom: 24px; }
+      .brand-header { text-align: left; margin-bottom: 24px; padding-bottom: 18px; border-bottom: 1px solid #1F1F2E; }
       .brand-text { font-size: 24px; font-weight: 900; color: #FFFFFF; text-decoration: none; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; }
       .brand-red { color: #EB1000; }
       .card { background-color: #12121A; border: 1px solid #1C1C28; border-radius: 24px; padding: 40px 36px; box-shadow: 0 20px 50px rgba(0,0,0,0.6); }
@@ -183,14 +210,10 @@ const buildWelcomeEmailHtml = ({ name, role }) => {
   </head>
   <body>
     <div class="wrapper">
-      <div class="brand-header">
-        <a href="${frontendUrl}" style="text-decoration: none;">
-          <img src="cid:askmelogo" alt="AskMe" style="height: 36px; vertical-align: middle; margin-right: 6px; border: 0;" />
-          <span class="brand-text">AskMe<span class="brand-red">.live</span></span>
-        </a>
-      </div>
-
-      <div class="card">
+      <div class="card" style="background-color: #12121A; border: 1px solid #1C1C28; border-radius: 24px; padding: 40px 36px;">
+        <div class="brand-header" style="text-align: left; margin-bottom: 24px; padding-bottom: 18px; border-bottom: 1px solid #1F1F2E;">
+          ${buildEmailBrandHeader({ href: frontendUrl, align: "left", logoSize: 34, fontSize: 24 })}
+        </div>
         <h1 class="title">Welcome to AskMe</h1>
         <p class="subtitle">
           Your account is ready. Follow your favorite creators and never miss a live session &mdash; or your chance to ask them something directly.
@@ -263,16 +286,12 @@ const sendWelcomeEmailAsync = ({ email, name, role }) => {
       const html = buildWelcomeEmailHtml({ name, role });
       const fromEmail = process.env.SMTP_FROM || process.env.MAIL_FROM || "AskMe Platform <noreply@askme.live>";
 
-      const logoAtt = getLogoAttachment();
-      const attachments = logoAtt ? [logoAtt] : [];
-
       if (transporter) {
         await transporter.sendMail({
           from: fromEmail,
           to: email,
           subject,
           html,
-          attachments,
         });
         console.log(`[EMAIL SERVICE] Async Welcome email sent to ${role} (${email}) via SMTP.`);
       } else {
@@ -315,10 +334,7 @@ const buildEmailOtpTemplate = ({ otp }) => {
   <body>
     <div class="wrapper">
       <div class="brand-header">
-        <a href="${frontendUrl}" style="text-decoration: none;">
-          <img src="cid:askmelogo" alt="AskMe" style="height: 36px; vertical-align: middle; margin-right: 6px; border: 0;" />
-          <span class="brand-text">AskMe<span class="brand-red">.live</span></span>
-        </a>
+        ${buildEmailBrandHeader({ href: frontendUrl, align: "left", logoSize: 34, fontSize: 24 })}
       </div>
 
       <div class="card">
@@ -369,15 +385,11 @@ const sendEmailOtp = async ({ email, otp }) => {
       process.env.MAIL_FROM ||
       "AskMe Platform <noreply@ask-me.live>";
 
-    const logoAtt = getLogoAttachment();
-    const attachments = logoAtt ? [logoAtt] : [];
-
     const info = await transporter.sendMail({
       from: fromEmail,
       to: email,
       subject,
       html,
-      attachments,
     });
 
     return {
@@ -423,10 +435,7 @@ const buildKycUnderReviewEmailHtml = ({ name, reviewEta = "24 hours" }) => {
   <body>
     <div class="wrapper">
       <div class="brand-header">
-        <a href="${frontendUrl}" style="text-decoration: none;">
-          <img src="cid:askmelogo" alt="AskMe" style="height: 36px; vertical-align: middle; margin-right: 8px; border: 0;" />
-          <span class="brand-text">AskMe<span class="brand-red">.live</span></span>
-        </a>
+        ${buildEmailBrandHeader({ href: frontendUrl, align: "center", logoSize: 34, fontSize: 24 })}
       </div>
 
       <div class="card">
@@ -470,16 +479,12 @@ const sendKycUnderReviewEmailAsync = ({ email, name, reviewEta }) => {
       const html = buildKycUnderReviewEmailHtml({ name, reviewEta });
       const fromEmail = process.env.SMTP_FROM || process.env.MAIL_FROM || "AskMe Compliance <noreply@askme.live>";
 
-      const logoAtt = getLogoAttachment();
-      const attachments = logoAtt ? [logoAtt] : [];
-
       if (transporter) {
         await transporter.sendMail({
           from: fromEmail,
           to: email,
           subject,
           html,
-          attachments,
         });
         console.log(`[EMAIL SERVICE] KYC Under Review email sent to ${email} via SMTP.`);
       } else {
@@ -534,20 +539,7 @@ const buildGoLiveEmailHtml = ({ viewerName, creatorName, sessionTitle, sessionCo
         <!-- BRAND HEADER -->
         <tr>
           <td align="center" style="padding-bottom: 24px;">
-            <a href="${frontendUrl}" style="text-decoration: none; display: inline-flex; align-items: center;">
-              <table role="presentation" cellpadding="0" cellspacing="0">
-                <tr>
-                  <td valign="middle" style="padding-right: 8px;">
-                    <img src="cid:askmelogo" width="34" height="34" alt="AskMe" style="width: 34px; height: 34px; border: 0;" />
-                  </td>
-                  <td valign="middle">
-                    <span style="font-size: 24px; font-weight: 900; color: #FFFFFF; letter-spacing: -0.5px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-                      AskMe<span style="color: #EB1000;">.live</span>
-                    </span>
-                  </td>
-                </tr>
-              </table>
-            </a>
+            ${buildEmailBrandHeader({ href: frontendUrl, align: "center", logoSize: 34, fontSize: 24 })}
           </td>
         </tr>
 
@@ -660,8 +652,6 @@ const sendGoLiveEmailToFollowersAsync = ({ followers, creatorName, sessionTitle,
       const transporter = getTransporter();
       const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
       const fromEmail = process.env.SMTP_FROM || process.env.MAIL_FROM || "AskMe Live <noreply@askme.live>";
-      const logoAtt = getLogoAttachment();
-      const attachments = logoAtt ? [logoAtt] : [];
 
       const subject = `🔴 ${creatorName || 'Creator'} is NOW LIVE: ${sessionTitle || 'Join Live Broadcast'}`;
 
@@ -686,7 +676,6 @@ const sendGoLiveEmailToFollowersAsync = ({ followers, creatorName, sessionTitle,
               to: viewerEmail,
               subject,
               html,
-              attachments,
             });
             console.log(`[EMAIL SERVICE] Go-Live email sent to ${viewerEmail} for creator "${creatorName}"`);
           } catch (err) {
@@ -714,7 +703,6 @@ const buildAccountSuspendedEmailHtml = ({
   frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000',
 }) => {
   const appealUrl = `${frontendUrl}/contact?reason=appeal&caseId=${encodeURIComponent(caseId || '')}`;
-  const logoCid = 'askmelogo';
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -747,20 +735,7 @@ const buildAccountSuspendedEmailHtml = ({
           <!-- Brand Header -->
           <tr>
             <td align="center" style="padding-bottom: 28px;">
-              <a href="${frontendUrl}" style="text-decoration: none; display: inline-flex; align-items: center;">
-                <table role="presentation" cellpadding="0" cellspacing="0">
-                  <tr>
-                    <td valign="middle" style="padding-right: 8px;">
-                      <img src="cid:${logoCid}" width="32" height="32" alt="AskMe" style="width: 32px; height: 32px; border: 0;" />
-                    </td>
-                    <td valign="middle">
-                      <span style="font-size: 22px; font-weight: 900; color: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; letter-spacing: -0.5px;">
-                        AskMe<span style="color: #EB1000;">.live</span>
-                      </span>
-                    </td>
-                  </tr>
-                </table>
-              </a>
+              ${buildEmailBrandHeader({ href: frontendUrl, align: "center", logoSize: 32, fontSize: 22 })}
             </td>
           </tr>
 
@@ -902,16 +877,12 @@ const sendAccountSuspendedEmailAsync = ({
         frontendUrl,
       });
 
-      const logoAtt = getLogoAttachment();
-      const attachments = logoAtt ? [logoAtt] : [];
-
       if (transporter) {
         await transporter.sendMail({
           from: fromEmail,
           to: email,
           subject,
           html,
-          attachments,
         });
         console.log(`[EMAIL SERVICE] Account Suspended email successfully sent to ${email} (Case: ${finalCaseId})`);
       } else {
@@ -931,7 +902,6 @@ const buildAccountActivatedEmailHtml = ({
   frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000',
 }) => {
   const creatorStudioUrl = `${frontendUrl}/creators/dashboard`;
-  const logoCid = 'askmelogo';
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -964,20 +934,7 @@ const buildAccountActivatedEmailHtml = ({
           <!-- Brand Header -->
           <tr>
             <td align="center" style="padding-bottom: 28px;">
-              <a href="${frontendUrl}" style="text-decoration: none; display: inline-flex; align-items: center;">
-                <table role="presentation" cellpadding="0" cellspacing="0">
-                  <tr>
-                    <td valign="middle" style="padding-right: 8px;">
-                      <img src="cid:${logoCid}" width="32" height="32" alt="AskMe" style="width: 32px; height: 32px; border: 0;" />
-                    </td>
-                    <td valign="middle">
-                      <span style="font-size: 22px; font-weight: 900; color: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; letter-spacing: -0.5px;">
-                        AskMe<span style="color: #EB1000;">.live</span>
-                      </span>
-                    </td>
-                  </tr>
-                </table>
-              </a>
+              ${buildEmailBrandHeader({ href: frontendUrl, align: "center", logoSize: 32, fontSize: 22 })}
             </td>
           </tr>
 
@@ -1096,16 +1053,12 @@ const sendAccountActivatedEmailAsync = ({
         frontendUrl,
       });
 
-      const logoAtt = getLogoAttachment();
-      const attachments = logoAtt ? [logoAtt] : [];
-
       if (transporter) {
         await transporter.sendMail({
           from: fromEmail,
           to: email,
           subject,
           html,
-          attachments,
         });
         console.log(`[EMAIL SERVICE] Account Activated email successfully sent to ${email}`);
       } else {
@@ -1127,7 +1080,6 @@ const buildAccountDeletionEmailHtml = ({
   scheduledDeletionDate = '',
   frontendUrl = process.env.FRONTEND_URL || 'https://ask-me.live',
 }) => {
-  const logoCid = 'askmelogo';
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -1159,12 +1111,7 @@ const buildAccountDeletionEmailHtml = ({
           <!-- Brand Header -->
           <tr>
             <td align="center" style="padding-bottom: 24px;">
-              <a href="${frontendUrl}" style="text-decoration: none; display: inline-flex; align-items: center;">
-                <img src="cid:${logoCid}" alt="AskMe" width="36" height="36" style="vertical-align: middle; margin-right: 8px; border: 0;" />
-                <span style="font-size: 24px; font-weight: 900; color: #FFFFFF; letter-spacing: -0.5px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-                  AskMe<span style="color: #EB1000;">.live</span>
-                </span>
-              </a>
+              ${buildEmailBrandHeader({ href: frontendUrl, align: "center", logoSize: 36, fontSize: 24 })}
             </td>
           </tr>
 
@@ -1337,9 +1284,6 @@ https://ask-me.live`;
       frontendUrl,
     });
 
-    const logoAtt = getLogoAttachment();
-    const attachments = logoAtt ? [logoAtt] : [];
-
     while (attempt <= maxRetries && !delivered) {
       attempt++;
       try {
@@ -1351,7 +1295,6 @@ https://ask-me.live`;
             subject,
             text,
             html,
-            attachments,
           });
           delivered = true;
           console.log(`[EMAIL SERVICE] Account Deletion confirmation email successfully delivered to ${cleanEmail}`);
@@ -1383,7 +1326,6 @@ const buildCreatorAccountDeletionEmailHtml = ({
   scheduledDeletionDate = '',
   frontendUrl = process.env.FRONTEND_URL || 'https://ask-me.live',
 }) => {
-  const logoCid = 'askmelogo';
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -1415,12 +1357,7 @@ const buildCreatorAccountDeletionEmailHtml = ({
           <!-- Brand Header -->
           <tr>
             <td align="center" style="padding-bottom: 24px;">
-              <a href="${frontendUrl}" style="text-decoration: none; display: inline-flex; align-items: center;">
-                <img src="cid:${logoCid}" alt="AskMe" width="36" height="36" style="vertical-align: middle; margin-right: 8px; border: 0;" />
-                <span style="font-size: 24px; font-weight: 900; color: #FFFFFF; letter-spacing: -0.5px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-                  AskMe<span style="color: #EB1000;">.live</span>
-                </span>
-              </a>
+              ${buildEmailBrandHeader({ href: frontendUrl, align: "center", logoSize: 36, fontSize: 24 })}
             </td>
           </tr>
 
@@ -1579,9 +1516,6 @@ https://ask-me.live`;
       frontendUrl,
     });
 
-    const logoAtt = getLogoAttachment();
-    const attachments = logoAtt ? [logoAtt] : [];
-
     while (attempt <= maxRetries && !delivered) {
       attempt++;
       try {
@@ -1593,7 +1527,6 @@ https://ask-me.live`;
             subject,
             text,
             html,
-            attachments,
           });
           delivered = true;
           console.log(`[EMAIL SERVICE] Creator Account Deletion confirmation email successfully delivered to ${cleanEmail}`);
@@ -1626,7 +1559,10 @@ const buildPaymentReceiptEmailHtml = (data) => {
   const templatePath = path.join(__dirname, '../templates/askme-receipt-email.html');
   if (fs.existsSync(templatePath)) {
     const templateContent = fs.readFileSync(templatePath, 'utf8');
-    return compileTemplate(templateContent, data);
+    return compileTemplate(templateContent, {
+      logo_url: getEmailLogoUrl(),
+      ...data,
+    });
   }
   return '';
 };
@@ -1709,6 +1645,7 @@ const sendPaymentReceiptEmailAsync = async ({
         seller_address: sellerAddress,
         view_order_url: `${frontendUrl}/viewers/dashboard`,
         support_url: `${frontendUrl}/contact`,
+        logo_url: getEmailLogoUrl(),
       };
 
       // 1. Generate A4 GST Invoice PDF
@@ -1723,10 +1660,8 @@ const sendPaymentReceiptEmailAsync = async ({
       const html = buildPaymentReceiptEmailHtml(mergeData);
       const subject = `Your AskMe.live receipt: Question to ${safeCreatorName} - Order ${realOrderNo}`;
 
-      // 3. Prepare Attachments
-      const logoAtt = getLogoAttachment();
+      // 3. Prepare Attachments (GST Tax Invoice PDF only — logo uses public HTTPS URL)
       const attachments = [];
-      if (logoAtt) attachments.push(logoAtt);
 
       if (pdfPath && fs.existsSync(pdfPath)) {
         attachments.push({

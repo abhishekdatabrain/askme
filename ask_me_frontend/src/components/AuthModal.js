@@ -33,6 +33,7 @@ import GoogleAuthProvider from './GoogleAuthProvider';
 import { useGoogleLogin } from '@react-oauth/google';
 import { useToast } from '@/context/ToastContext';
 import TrialRegistrationModal from './TrialRegistrationModal';
+import AgeConfirmationCheckbox from './AgeConfirmationCheckbox';
 
 function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode = 'login', onSuccess }) {
   const { toast } = useToast();
@@ -71,6 +72,8 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [isAgeConfirmed, setIsAgeConfirmed] = useState(false);
+  const [ageError, setAgeError] = useState('');
 
   // WhatsApp OTP Sub-Modal State
   const [showWaModal, setShowWaModal] = useState(false);
@@ -587,6 +590,8 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
   useEffect(() => {
     if (initialRole) setRole(initialRole);
     if (initialMode) setMode(initialMode);
+    setIsAgeConfirmed(false);
+    setAgeError('');
   }, [initialRole, initialMode, isOpen]);
 
   // Live password validation for viewer registration
@@ -717,12 +722,16 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
     setRegEmailError('');
     setRegEmailSuccess('');
     setRegEmailDebugOtp('');
+    setIsAgeConfirmed(false);
+    setAgeError('');
   };
 
   const handleModeToggle = () => {
     setMode(mode === 'login' ? 'register' : 'login');
     setErrorMsg('');
     setSuccessMsg('');
+    setIsAgeConfirmed(false);
+    setAgeError('');
     setLoginOtpStep('idle');
     setLoginOtp('');
     if (loginInput) {
@@ -809,6 +818,12 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
             toast?.error(errText, 'Registration Error');
             throw new Error(errText);
           }
+          if (!isAgeConfirmed) {
+            const errText = 'You must confirm that you are 18+ to register.';
+            setAgeError(errText);
+            toast?.error(errText, 'Age Confirmation Required');
+            throw new Error(errText);
+          }
           if (regEmailStep !== 'verified') {
             const errText = 'Please verify your email address via Email OTP before registering.';
             toast?.error(errText, 'Email Verification Required');
@@ -823,7 +838,7 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
           const res = await fetch(API_ENDPOINTS.VIEWERS.REGISTER, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name, email, password, mobile: cleanMobile }),
+            body: JSON.stringify({ name, email, password, mobile: cleanMobile, isAgeConfirmed: true }),
           });
           const data = await res.json();
           if (!res.ok || data.status !== 'success') {
@@ -907,6 +922,12 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
             toast?.error(errText, 'Registration Error');
             throw new Error(errText);
           }
+          if (!isAgeConfirmed) {
+            const errText = 'You must confirm that you are 18+ to register.';
+            setAgeError(errText);
+            toast?.error(errText, 'Age Confirmation Required');
+            throw new Error(errText);
+          }
           if (regEmailStep !== 'verified') {
             const errText = 'Please verify your email address via Email OTP before registering.';
             toast?.error(errText, 'Email Verification Required');
@@ -931,7 +952,8 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
               username,
               country,
               profileImage,
-              socialLinks
+              socialLinks,
+              isAgeConfirmed: true
             }),
           });
           const data = await res.json();
@@ -1336,7 +1358,7 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
           <div className="flex items-center gap-2">
             <Logo size="sm" showBackground={false} />
             <span className="font-heading font-black text-xl text-gray-900 tracking-tight">
-              AskMe
+              Ask-Me
             </span>
           </div>
 
@@ -1822,6 +1844,22 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
                     </div>
                   </div>
                 </div>
+
+                {/* 18+ Mandatory Age Confirmation */}
+                <AgeConfirmationCheckbox
+                  id="auth-modal-creator-age-confirm"
+                  checked={isAgeConfirmed}
+                  error={ageError}
+                  onChange={(checked) => {
+                    setIsAgeConfirmed(checked);
+                    if (checked) {
+                      setAgeError('');
+                      if (errorMsg === 'You must confirm that you are 18+ to register.') {
+                        setErrorMsg('');
+                      }
+                    }
+                  }}
+                />
 
                 {/* Submit Button */}
                 <button
@@ -2424,6 +2462,22 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
                         </div>
                       )}
                     </div>
+
+                    {/* 18+ Mandatory Age Confirmation */}
+                    <AgeConfirmationCheckbox
+                      id="auth-modal-viewer-age-confirm"
+                      checked={isAgeConfirmed}
+                      error={ageError}
+                      onChange={(checked) => {
+                        setIsAgeConfirmed(checked);
+                        if (checked) {
+                          setAgeError('');
+                          if (errorMsg === 'You must confirm that you are 18+ to register.') {
+                            setErrorMsg('');
+                          }
+                        }
+                      }}
+                    />
 
                     {/* SUBMIT BUTTON FOR VIEWER REGISTER */}
                     <button

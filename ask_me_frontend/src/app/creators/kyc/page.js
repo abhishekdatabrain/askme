@@ -158,26 +158,57 @@ export default function CreatorKycPage() {
         agreeTerms: false,
     });
 
+    const isLockedYoutubeSocialRow = (item, index, links = []) => {
+        if (!youtubeConnection.isConnected) return false;
+        if ((item?.platform || '').toLowerCase() !== 'youtube') return false;
+        const firstYoutubeIdx = links.findIndex(
+            (l) => (l?.platform || '').toLowerCase() === 'youtube'
+        );
+        return index === firstYoutubeIdx;
+    };
+
     const handleAddSocialLink = () => {
-        setFormData(prev => ({
-            ...prev,
-            socialLinks: [...(prev.socialLinks || []), { platform: 'youtube', link: '' }]
-        }));
+        setFormData(prev => {
+            const currentLinks = prev.socialLinks || [];
+            const usedPlatforms = new Set(
+                currentLinks.map(l => (l?.platform || '').toLowerCase())
+            );
+            const nextPlatform =
+                socialPlatforms.find(p => {
+                    if (youtubeConnection.isConnected && p.value === 'youtube') return false;
+                    return !usedPlatforms.has(p.value);
+                })?.value ||
+                (youtubeConnection.isConnected ? 'instagram' : 'youtube');
+
+            return {
+                ...prev,
+                socialLinks: [...currentLinks, { platform: nextPlatform, link: '' }]
+            };
+        });
     };
 
     const handleUpdateSocialLink = (index, field, value) => {
         setFormData(prev => {
             const updated = [...(prev.socialLinks || [])];
+            if (isLockedYoutubeSocialRow(updated[index], index, updated)) {
+                return prev;
+            }
             updated[index] = { ...updated[index], [field]: value };
             return { ...prev, socialLinks: updated };
         });
     };
 
     const handleRemoveSocialLink = (index) => {
-        setFormData(prev => ({
-            ...prev,
-            socialLinks: (prev.socialLinks || []).filter((_, i) => i !== index)
-        }));
+        setFormData(prev => {
+            const currentLinks = prev.socialLinks || [];
+            if (isLockedYoutubeSocialRow(currentLinks[index], index, currentLinks)) {
+                return prev;
+            }
+            return {
+                ...prev,
+                socialLinks: currentLinks.filter((_, i) => i !== index)
+            };
+        });
     };
 
     // ==========================================
@@ -1775,25 +1806,6 @@ export default function CreatorKycPage() {
                                                         )}
                                                     </div>
                                                 </div>
-
-                                                <div className="flex items-center gap-2 shrink-0">
-                                                    <button
-                                                        type="button"
-                                                        disabled={isYoutubeLoading}
-                                                        onClick={() => handleConnectYoutube(true)}
-                                                        className={`px-3 py-1.5 rounded-lg border text-[11px] font-bold transition cursor-pointer disabled:opacity-50 ${theme === 'light' ? 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100' : 'bg-[#1C1C26] border-[#2A2A3E] text-white hover:bg-[#262634]'}`}
-                                                    >
-                                                        Change Channel
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        disabled={isYoutubeLoading}
-                                                        onClick={handleDisconnectYoutube}
-                                                        className={`px-3 py-1.5 rounded-lg border text-[11px] font-bold transition cursor-pointer disabled:opacity-50 ${theme === 'light' ? 'bg-red-50 border-red-200 text-red-600 hover:bg-red-100' : 'bg-red-950/30 border-red-500/30 text-red-400 hover:bg-red-950/50'}`}
-                                                    >
-                                                        Disconnect
-                                                    </button>
-                                                </div>
                                             </div>
                                         )}
 
@@ -1835,13 +1847,16 @@ export default function CreatorKycPage() {
                                         )}
 
                                         <div className="space-y-3">
-                                            {(formData.socialLinks || []).map((item, idx) => (
+                                            {(formData.socialLinks || []).map((item, idx, allLinks) => {
+                                                const isYoutubeLocked = isLockedYoutubeSocialRow(item, idx, allLinks);
+                                                return (
                                                 <div key={idx} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                                                     <div className="w-full sm:w-48 shrink-0">
                                                         <select
                                                             value={item.platform}
+                                                            disabled={isYoutubeLocked}
                                                             onChange={(e) => handleUpdateSocialLink(idx, 'platform', e.target.value)}
-                                                            className={`w-full px-3 py-2.5 rounded-xl border text-xs outline-none font-semibold transition ${theme === 'light' ? 'bg-white border-[#E2E8F0] text-[#0F172A]' : 'bg-[#101018] border-[#2A2A3E] text-white'}`}
+                                                            className={`w-full px-3 py-2.5 rounded-xl border text-xs outline-none font-semibold transition ${isYoutubeLocked ? 'opacity-80 cursor-not-allowed' : ''} ${theme === 'light' ? 'bg-white border-[#E2E8F0] text-[#0F172A]' : 'bg-[#101018] border-[#2A2A3E] text-white'}`}
                                                         >
                                                             {socialPlatforms.map(p => (
                                                                 <option key={p.value} value={p.value}>
@@ -1852,14 +1867,20 @@ export default function CreatorKycPage() {
                                                     </div>
 
                                                     <div className="flex-1 min-w-0 flex items-center gap-2">
-                                                        <input
-                                                            type="text"
-                                                            value={item.link}
-                                                            onChange={(e) => handleUpdateSocialLink(idx, 'link', e.target.value)}
-                                                            placeholder={`Channel handle or URL (e.g. @${String(creatorUser?.username || 'creator').replace(/^@+/, '')})...`}
-                                                            className={`w-full px-3.5 py-2.5 rounded-xl border text-xs outline-none transition font-mono ${theme === 'light' ? 'bg-white border-[#E2E8F0] text-[#0F172A]' : 'bg-[#101018] border-[#2A2A3E] text-white'}`}
-                                                        />
-                                                        {(formData.socialLinks || []).length > 1 && (
+                                                        <div className="relative flex-1 min-w-0">
+                                                            <input
+                                                                type="text"
+                                                                value={item.link}
+                                                                readOnly={isYoutubeLocked}
+                                                                onChange={(e) => handleUpdateSocialLink(idx, 'link', e.target.value)}
+                                                                placeholder={`Channel handle or URL (e.g. @${String(creatorUser?.username || 'creator').replace(/^@+/, '')})...`}
+                                                                className={`w-full px-3.5 py-2.5 ${isYoutubeLocked ? 'pr-9 cursor-not-allowed opacity-85' : ''} rounded-xl border text-xs outline-none transition font-mono ${theme === 'light' ? 'bg-white border-[#E2E8F0] text-[#0F172A]' : 'bg-[#101018] border-[#2A2A3E] text-white'}`}
+                                                            />
+                                                            {isYoutubeLocked && (
+                                                                <Lock className="h-3.5 w-3.5 text-emerald-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                                            )}
+                                                        </div>
+                                                        {!isYoutubeLocked && (formData.socialLinks || []).length > 1 && (
                                                             <button
                                                                 type="button"
                                                                 onClick={() => handleRemoveSocialLink(idx)}
@@ -1870,7 +1891,8 @@ export default function CreatorKycPage() {
                                                         )}
                                                     </div>
                                                 </div>
-                                            ))}
+                                                );
+                                            })}
                                         </div>
                                     </div>
 

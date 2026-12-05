@@ -238,21 +238,21 @@ export default function LandingNavbar() {
       >
         <div
           className={`max-w-7xl mx-auto transition-all duration-300 ${mobileMenuOpen
-            ? 'bg-[#0D0D14] border border-[#222234] shadow-2xl py-3 px-4 sm:px-6 rounded-2xl sm:rounded-3xl'
+            ? 'bg-[#0D0D14] border border-[#222234] shadow-2xl py-3 px-3.5 sm:px-6 rounded-2xl sm:rounded-3xl'
             : scrolled
-              ? 'bg-[#0D0D14] border border-[#222234] shadow-2xl py-2 px-4 sm:px-6 rounded-full'
-              : 'bg-[#0F0F18]/90 backdrop-blur-md border border-[#202030] py-2 px-4 sm:px-6 shadow-xl rounded-full'
+              ? 'bg-[#0D0D14] border border-[#222234] shadow-2xl py-2 px-3 sm:px-6 rounded-full'
+              : 'bg-[#0F0F18]/90 backdrop-blur-md border border-[#202030] py-2 px-3 sm:px-6 shadow-xl rounded-full'
             }`}
         >
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-2 sm:gap-3">
             {/* Logo & Subtitle */}
-            <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
+            <Link href="/" className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1 lg:flex-initial lg:shrink-0 group">
               <Logo size="sm" />
-              <div className="flex flex-col leading-none">
-                <span className="font-heading font-black text-white text-[15px] tracking-tight">
+              <div className="flex flex-col leading-none min-w-0">
+                <span className="font-heading font-black text-white text-sm sm:text-[15px] tracking-tight whitespace-nowrap">
                   Ask-Me<span className="text-[#EB1000]">.Live</span>
                 </span>
-                <span className="text-[8px] font-bold text-[#6E6E80] tracking-wider uppercase mt-0.5">
+                <span className="hidden min-[410px]:block text-[7px] sm:text-[8px] font-bold text-[#6E6E80] tracking-wider uppercase mt-0.5 truncate">
                   Discover | Grow | Engage | Monetize
                 </span>
               </div>
@@ -440,27 +440,27 @@ export default function LandingNavbar() {
             )}
 
             {/* Mobile Menu Toggle & Mobile Dashboard Button */}
-            <div className="lg:hidden flex items-center gap-2">
+            <div className="lg:hidden flex items-center gap-1.5 sm:gap-2 shrink-0">
               {currentUser ? (
                 <Link
                   href={dashboardUrl}
-                  className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#EB1000] to-[#CC0E00] text-white text-xs font-bold cursor-pointer shadow-md flex items-center gap-1.5"
+                  className="px-3 sm:px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#EB1000] to-[#CC0E00] text-white text-[11px] sm:text-xs font-bold cursor-pointer shadow-md flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
-                  <LayoutDashboard className="h-3.5 w-3.5" />
+                  <LayoutDashboard className="h-3.5 w-3.5 shrink-0" />
                   <span>Dashboard</span>
                 </Link>
               ) : (
                 <button
                   type="button"
                   onClick={() => openAuth('creator', 'register')}
-                  className="px-3.5 py-1.5 rounded-full bg-[#EB1000] text-white text-xs font-bold sm:hidden cursor-pointer shadow-md"
+                  className="px-3 py-1.5 rounded-full bg-[#EB1000] text-white text-[11px] font-bold sm:hidden cursor-pointer shadow-md whitespace-nowrap shrink-0"
                 >
                   Get Started
                 </button>
               )}
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="p-2 rounded-full bg-[#161622] text-white border border-[#262638] hover:bg-[#202030] transition cursor-pointer"
+                className="p-2 rounded-full bg-[#161622] text-white border border-[#262638] hover:bg-[#202030] transition cursor-pointer shrink-0"
                 aria-label="Toggle Menu"
               >
                 {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}

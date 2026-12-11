@@ -28,6 +28,8 @@ const truecallerAuthViewer = async (req, res, next) => {
       hasPayload: !!req.body.payload,
       hasSignature: !!req.body.signature,
       hasAccessToken: !!req.body.accessToken,
+      hasAuthorizationCode: !!(req.body.authorizationCode || req.body.authorization_code || (req.body.code && (req.body.codeVerifier || req.body.code_verifier))),
+      hasCodeVerifier: !!(req.body.codeVerifier || req.body.code_verifier),
     });
 
     const verification = await verifyTruecallerResponse(req.body);
@@ -153,7 +155,22 @@ const truecallerCallback = async (req, res) => {
   try {
     // Truecaller can send params in req.query or req.body depending on platform
     const data = { ...req.query, ...req.body };
-    const { error, payload, signature, accessToken } = data;
+    const {
+      error,
+      payload,
+      signature,
+      accessToken,
+      authorizationCode,
+      authorization_code,
+      code,
+      codeVerifier,
+      code_verifier,
+      clientId,
+      client_id,
+    } = data;
+    const resolvedAuthCode = authorizationCode || authorization_code || (codeVerifier || code_verifier ? code : undefined);
+    const resolvedCodeVerifier = codeVerifier || code_verifier;
+    const resolvedClientId = clientId || client_id;
 
     console.log('[Truecaller Callback] Received payload keys:', Object.keys(data));
 
@@ -162,11 +179,14 @@ const truecallerCallback = async (req, res) => {
       return res.redirect(`${frontendUrl}/?error=${encodeURIComponent(error)}`);
     }
 
-    if ((payload && signature) || accessToken) {
+    if ((payload && signature) || accessToken || (resolvedAuthCode && resolvedCodeVerifier)) {
       const verification = await verifyTruecallerResponse({
         payload,
         signature,
         accessToken,
+        authorizationCode: resolvedAuthCode,
+        codeVerifier: resolvedCodeVerifier,
+        clientId: resolvedClientId,
       });
 
       if (verification && verification.success) {

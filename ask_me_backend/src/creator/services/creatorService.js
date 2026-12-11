@@ -1579,7 +1579,27 @@ const completeTrialProfileCreatorService = async (data, clientIp = 'trial_creato
  * Truecaller 1-Tap Auth for Creator
  */
 const truecallerAuthCreatorService = async (data) => {
-  const { phone, name, email, payload, signature, accessToken } = data || {};
+  const {
+    phone,
+    name,
+    email,
+    payload,
+    signature,
+    accessToken,
+    authorizationCode,
+    authorization_code,
+    code,
+    codeVerifier,
+    code_verifier,
+    clientId,
+    client_id,
+  } = data || {};
+
+  const resolvedCodeVerifier = codeVerifier || code_verifier;
+  const resolvedAuthCode =
+    authorizationCode ||
+    authorization_code ||
+    (resolvedCodeVerifier ? code : undefined);
 
   const verification = await verifyTruecallerToken({
     phone,
@@ -1588,6 +1608,9 @@ const truecallerAuthCreatorService = async (data) => {
     payload,
     signature,
     accessToken,
+    authorizationCode: resolvedAuthCode,
+    codeVerifier: resolvedCodeVerifier,
+    clientId: clientId || client_id,
   });
 
   if (!verification.success || !verification.phone) {

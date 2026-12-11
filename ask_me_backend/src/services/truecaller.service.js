@@ -74,6 +74,114 @@ const normalizePhone = (rawPhone) => {
   };
 };
 
+const DEFAULT_TRUECALLER_MOBILE_CLIENT_ID = 'i3kuxyus2q93cnq4gknwu4szefdmehbrfdz2g5jmndu';
+
+const extractVerifiedProfileResult = (profile = {}, fallback = {}, verifiedBy = 'oauth_pkce') => {
+  const rawPhone =
+    profile.phone_number ||
+    profile.phoneNumber ||
+    profile.phone ||
+    fallback.phone;
+  const norm = normalizePhone(rawPhone);
+  if (!norm.valid) {
+    return null;
+  }
+
+  const combinedName =
+    profile.name ||
+    [profile.given_name, profile.family_name].filter(Boolean).join(' ').trim() ||
+    [profile.firstName, profile.lastName].filter(Boolean).join(' ').trim();
+
+  const truecallerId =
+    profile.sub ||
+    profile.requestNonce ||
+    profile.id ||
+    norm.withCountryCode;
+
+  return {
+    success: true,
+    phone: norm.withCountryCode,
+    tenDigit: norm.tenDigit,
+    e164: norm.e164,
+    name: combinedName || fallback.name || `Truecaller ${norm.tenDigit.slice(-4)}`,
+    email: profile.email || fallback.email || `${norm.withCountryCode}@truecaller.user`,
+    truecallerId: String(truecallerId),
+    verifiedBy,
+  };
+};
+
+/**
+ * Exchange Truecaller OAuth 2.0 PKCE authorizationCode + codeVerifier for access_token,
+ * then fetch verified user profile from Truecaller userinfo endpoint.
+ */
+const verifyTruecallerOAuthPkce = async ({ authorizationCode, codeVerifier, clientId }) => {
+  const resolvedClientId = String(
+    clientId ||
+      process.env.TRUECALLER_MOBILE_CLIENT_ID ||
+      process.env.TRUECALLER_ANDROID_CLIENT_ID ||
+      DEFAULT_TRUECALLER_MOBILE_CLIENT_ID
+  ).trim();
+
+  const formBody = new URLSearchParams({
+    grant_type: 'authorization_code',
+    client_id: resolvedClientId,
+    code: String(authorizationCode).trim(),
+    code_verifier: String(codeVerifier).trim(),
+  });
+
+  const tokenRes = await fetch('https://oauth-account-noneu.truecaller.com/v1/token', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Accept: 'application/json',
+    },
+    body: formBody.toString(),
+  });
+
+  const tokenData = await tokenRes.json().catch(() => ({}));
+  if (!tokenRes.ok || !tokenData.access_token) {
+    return {
+      success: false,
+      reason:
+        tokenData.error_description ||
+        tokenData.message ||
+        tokenData.error ||
+        `Truecaller token exchange failed (HTTP ${tokenRes.status}).`,
+    };
+  }
+
+  const userinfoRes = await fetch('https://oauth-account-noneu.truecaller.com/v1/userinfo', {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${tokenData.access_token}`,
+      Accept: 'application/json',
+      'Cache-Control': 'no-cache',
+    },
+  });
+
+  const userinfoData = await userinfoRes.json().catch(() => ({}));
+  if (!userinfoRes.ok) {
+    return {
+      success: false,
+      reason:
+        userinfoData.error_description ||
+        userinfoData.message ||
+        userinfoData.error ||
+        `Failed to fetch Truecaller user profile (HTTP ${userinfoRes.status}).`,
+    };
+  }
+
+  const verified = extractVerifiedProfileResult(userinfoData, {}, 'oauth_pkce');
+  if (!verified) {
+    return {
+      success: false,
+      reason: 'Truecaller userinfo response did not include a valid phone number.',
+    };
+  }
+
+  return verified;
+};
+
 /**
  * Verify Truecaller Response
  */
@@ -84,6 +192,30 @@ const verifyTruecallerResponse = async (data = {}) => {
     let payload = data.payload || data.userProfile || data.data;
     let signature = data.signature;
     let accessToken = data.accessToken || data.token || data.requestId;
+
+    const codeVerifier = data.codeVerifier || data.code_verifier;
+    const authorizationCode =
+      data.authorizationCode ||
+      data.authorization_code ||
+      (codeVerifier ? data.code : null);
+    const oauthClientId = data.clientId || data.client_id;
+
+    // -------------------------------------------------------------
+    // MECHANISM 0: OAuth 2.0 PKCE Flow (Truecaller Mobile SDK v3)
+    // -------------------------------------------------------------
+    if (authorizationCode || codeVerifier) {
+      if (!authorizationCode || !codeVerifier) {
+        return {
+          success: false,
+          reason: 'Both authorizationCode and codeVerifier are required for Truecaller OAuth PKCE verification.',
+        };
+      }
+      return await verifyTruecallerOAuthPkce({
+        authorizationCode,
+        codeVerifier,
+        clientId: oauthClientId,
+      });
+    }
 
     // -------------------------------------------------------------
     // MECHANISM 1: RSA Signature Verification
@@ -171,6 +303,7 @@ const verifyTruecallerResponse = async (data = {}) => {
     if (accessToken && String(accessToken).trim().length > 5) {
       try {
         const endpoints = [
+          'https://oauth-account-noneu.truecaller.com/v1/userinfo',
           'https://profile-noneu.truecaller.com/v1/default',
           'https://api.truecaller.com/v1/verify',
         ];
@@ -181,27 +314,15 @@ const verifyTruecallerResponse = async (data = {}) => {
             headers: {
               Authorization: `Bearer ${accessToken}`,
               'Cache-Control': 'no-cache',
-              ...(appKey ? { 'App-Key': appKey } : {}),
+              ...(appKey && !ep.includes('oauth-account-noneu.truecaller.com') ? { 'App-Key': appKey } : {}),
             },
           });
 
           if (fetchRes.ok) {
             const apiData = await fetchRes.json();
-            const rawPhone = apiData.phoneNumber || apiData.phone;
-            const norm = normalizePhone(rawPhone);
-
-            if (norm.valid) {
-              const fullName = apiData.name || `${apiData.firstName || ''} ${apiData.lastName || ''}`.trim();
-              return {
-                success: true,
-                phone: norm.withCountryCode,
-                tenDigit: norm.tenDigit,
-                e164: norm.e164,
-                name: fullName || `Truecaller ${norm.tenDigit.slice(-4)}`,
-                email: apiData.email || `${norm.withCountryCode}@truecaller.user`,
-                truecallerId: String(apiData.id || norm.withCountryCode),
-                verifiedBy: 'profile_api',
-              };
+            const verified = extractVerifiedProfileResult(apiData, {}, 'profile_api');
+            if (verified) {
+              return verified;
             }
           }
         }

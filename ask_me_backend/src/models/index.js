@@ -31,6 +31,7 @@ const LegalPolicy = require("./LegalPolicyModel");
 const LegalPolicyVersion = require("./LegalPolicyVersionModel");
 const UserPolicyConsent = require("./UserPolicyConsentModel");
 const CreatorYouTubeConnection = require("./CreatorYouTubeConnectionModel");
+const PaymentAttempt = require("./PaymentAttemptModel");
 
 // Creator & Support Tickets
 Creator.hasMany(SupportTicket, { foreignKey: "creator_id", as: "supportTickets" });
@@ -158,6 +159,12 @@ LegalPolicyVersion.hasMany(UserPolicyConsent, { foreignKey: "policy_version_id",
 Creator.hasOne(CreatorYouTubeConnection, { foreignKey: "creator_id", as: "youtubeConnection" });
 CreatorYouTubeConnection.belongsTo(Creator, { foreignKey: "creator_id", as: "creator" });
 
+// Logical Payment Attempts & Donations
+Donation.hasOne(PaymentAttempt, { foreignKey: "donation_id", as: "paymentAttempt" });
+PaymentAttempt.belongsTo(Donation, { foreignKey: "donation_id", as: "donation" });
+DonationSession.hasMany(PaymentAttempt, { foreignKey: "session_id", as: "paymentAttempts" });
+PaymentAttempt.belongsTo(DonationSession, { foreignKey: "session_id", as: "session" });
+
 module.exports = {
   Admin,
   AdminRefreshToken,
@@ -193,4 +200,5 @@ module.exports = {
   LegalPolicyVersion,
   UserPolicyConsent,
   CreatorYouTubeConnection,
+  PaymentAttempt,
 };

@@ -813,13 +813,26 @@ const updateCreatorProfileService = async (creatorId, data) => {
       }
     }
 
-    if (paymentInfo && typeof paymentInfo === "object" && (paymentInfo.upiId || paymentInfo.accountNumber)) {
+    const trimmedUpi =
+      paymentInfo && typeof paymentInfo === "object" && paymentInfo.upiId
+        ? String(paymentInfo.upiId).trim()
+        : "";
+    const trimmedAccountNumber =
+      paymentInfo && typeof paymentInfo === "object" && paymentInfo.accountNumber
+        ? String(paymentInfo.accountNumber).trim()
+        : "";
+
+    if (
+      paymentInfo &&
+      typeof paymentInfo === "object" &&
+      (trimmedUpi || (trimmedAccountNumber && trimmedAccountNumber !== "N/A"))
+    ) {
       const existingBank = await CreatorBankAccount.findOne({
         where: { creator_id: creatorId, status: "active" },
       });
 
       if (existingBank && (existingBank.upi_id || (existingBank.account_number && existingBank.account_number !== "N/A"))) {
-        const isUpiChanged = paymentInfo.upiId && paymentInfo.upiId !== existingBank.upi_id;
+        const isUpiChanged = trimmedUpi && trimmedUpi.toLowerCase() !== String(existingBank.upi_id || "").toLowerCase();
         const isAccChanged = paymentInfo.accountNumber && paymentInfo.accountNumber !== existingBank.account_number && paymentInfo.accountNumber !== maskBankAccount(existingBank.account_number);
 
         if (isUpiChanged || isAccChanged) {
@@ -827,6 +840,12 @@ const updateCreatorProfileService = async (creatorId, data) => {
           err.statusCode = 400;
           throw err;
         }
+      }
+
+      let verifiedUpiId = "";
+      if (trimmedUpi) {
+        const upiResult = await verifyCreatorUpiService(creatorId, trimmedUpi);
+        verifiedUpiId = upiResult.upiId;
       }
 
       const [bankRec] = await CreatorBankAccount.findOrCreate({
@@ -837,8 +856,8 @@ const updateCreatorProfileService = async (creatorId, data) => {
           account_number: paymentInfo.accountNumber || "N/A",
           bank_name: paymentInfo.bankName || "",
           ifsc_code: paymentInfo.ifscCode ? String(paymentInfo.ifscCode).toUpperCase() : "",
-          upi_id: paymentInfo.upiId || "",
-          account_type: paymentInfo.upiId ? "upi" : "bank",
+          upi_id: verifiedUpiId || "",
+          account_type: verifiedUpiId ? "upi" : "bank",
           status: "active",
         },
         transaction,
@@ -847,7 +866,7 @@ const updateCreatorProfileService = async (creatorId, data) => {
       if (!bankRec.upi_id && (!bankRec.account_number || bankRec.account_number === "N/A")) {
         await bankRec.update(
           {
-            upi_id: paymentInfo.upiId !== undefined ? paymentInfo.upiId : bankRec.upi_id,
+            upi_id: verifiedUpiId || bankRec.upi_id,
             bank_name: paymentInfo.bankName !== undefined ? paymentInfo.bankName : bankRec.bank_name,
             account_number: paymentInfo.accountNumber !== undefined ? paymentInfo.accountNumber : bankRec.account_number,
             ifsc_code: paymentInfo.ifscCode !== undefined ? String(paymentInfo.ifscCode).toUpperCase() : bankRec.ifsc_code,

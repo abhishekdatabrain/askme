@@ -41,7 +41,7 @@ import { loadCashfree, cashfreeRequest, createCashfreeAttempt } from '@/utils/ca
 
 const getSuperAskCharLimit = (amt) => {
   const num = Math.floor(Number(amt) || 0);
-  if (num < 50) return 50;              // ₹40–₹49 = 50 chars
+  if (num < 50) return 50;              // ₹1–₹49 = 50 chars
   if (num < 100) return 60;             // ₹50–₹99 = 60 chars
   if (num < 200) return 150;            // ₹100–₹199 = 150 chars
   if (num < 400) return 200;            // ₹200–₹399 = 200 chars
@@ -529,121 +529,33 @@ function ViewerPaymentContent() {
     }
   };
 
-  // Payment Gateway Selector State (Razorpay default)
-  const [paymentGateway, setPaymentGateway] = useState('Razorpay'); // 'Razorpay' | 'Cashfree'
-  const cashfreeBusy = useRef(false);
+  // Unified payment orchestration state (Razorpay primary -> automatic server-side Cashfree failover)
+  const payBusy = useRef(false);
 
-  // Razorpay Mode Modal State
-  const [showRazorpayModal, setShowRazorpayModal] = useState(false);
-  const [razorpayTab, setRazorpayTab] = useState('upi'); // 'upi' | 'card' | 'netbanking' | 'wallet'
-  const [testUpiId, setTestUpiId] = useState('success@razorpay');
-  const [testCardNumber, setTestCardNumber] = useState('4111 1111 1111 1111');
-  const [testCardExpiry, setTestCardExpiry] = useState('12/28');
-  const [testCardCvv, setTestCardCvv] = useState('123');
-  const [selectedBank, setSelectedBank] = useState('HDFC Bank');
-
-  // Recover Cashfree verification after refresh or redirect
+  // Recover verification after page reload or gateway redirect
   useEffect(() => {
     if (!sessionCodeParam) return;
-    const stored = sessionStorage.getItem(`askme_cashfree_${sessionCodeParam}`);
+    const stored = sessionStorage.getItem(`askme_pay_attempt_${sessionCodeParam}`);
     if (!stored) return;
     let attempt;
     try { attempt = JSON.parse(stored); } catch { return; }
-    if (!attempt.orderId) return;
+    if (!attempt?.orderId || !attempt?.idempotencyKey) return;
     let cancelled = false;
-    cashfreeRequest(API_ENDPOINTS.CREATORS.CASHFREE_VERIFY, {
+    cashfreeRequest(API_ENDPOINTS.CREATORS.PAY_VERIFY, {
+      gateway: attempt.gateway,
       orderId: attempt.orderId,
+      idempotencyKey: attempt.idempotencyKey,
       verificationToken: attempt.verificationToken,
     }).then((verified) => {
-      if (!cancelled && verified.paymentStatus === 'success') setPaymentSuccess(verified.result);
+      if (!cancelled && verified?.verified) {
+        sessionStorage.removeItem(`askme_pay_attempt_${sessionCodeParam}`);
+        setPaymentSuccess(verified.data || verified);
+      }
     }).catch(() => { });
     return () => { cancelled = true; };
   }, [sessionCodeParam]);
 
-  // Launch Cashfree SDK Checkout
-  const launchCashfree = async () => {
-    if (cashfreeBusy.current) return;
-    cashfreeBusy.current = true;
-    setIsProcessing(true);
-    const storageKey = `askme_cashfree_${sessionCodeParam}`;
-    try {
-      const currentUser = viewerUser || getViewerUser();
-      const payload = {
-        sessionCode: sessionCodeParam,
-        sessionId: sessionData?.id || querySessionId,
-        creatorId: creatorData?.id || queryCreatorId,
-        amount: String(amount),
-        viewerName: isAnonymous ? 'Anonymous' : (viewerName || currentUser?.name || ''),
-        viewerEmail,
-        viewerPhone,
-        message,
-        anonymous: isAnonymous,
-        agreedToConsent,
-        isVip: isVipMember,
-        viewerId: currentUser?.id || null,
-      };
-      const fingerprint = JSON.stringify(payload);
-      let attempt;
-      try { attempt = JSON.parse(sessionStorage.getItem(storageKey) || 'null'); } catch { attempt = null; }
-      if (attempt?.orderId) {
-        let previous;
-        try {
-          previous = await cashfreeRequest(API_ENDPOINTS.CREATORS.CASHFREE_VERIFY, {
-            orderId: attempt.orderId,
-            verificationToken: attempt.verificationToken,
-          });
-        } catch (error) {
-          if (error.statusCode !== 404) throw error;
-          previous = { paymentStatus: 'created' };
-        }
-        if (previous.paymentStatus === 'success') {
-          setPaymentSuccess(previous.result);
-          return;
-        }
-        if (attempt.fingerprint !== fingerprint && previous.hasPendingPayment) {
-          alert('Your previous Cashfree payment is pending. Please wait for verification before changing the question or amount.');
-          return;
-        }
-      }
-      if (!attempt || attempt.fingerprint !== fingerprint) {
-        attempt = createCashfreeAttempt(fingerprint);
-        sessionStorage.setItem(storageKey, JSON.stringify(attempt));
-      }
-      const order = await cashfreeRequest(API_ENDPOINTS.CREATORS.CASHFREE_ORDER, {
-        ...payload,
-        idempotencyKey: attempt.idempotencyKey,
-        verificationToken: attempt.verificationToken,
-      }, getViewerToken());
-      attempt.orderId = order.orderId;
-      sessionStorage.setItem(storageKey, JSON.stringify(attempt));
-      if (order.result) {
-        setPaymentSuccess(order.result);
-        return;
-      }
-      const cashfree = await loadCashfree(order.environment);
-      const checkout = await cashfree.checkout({ paymentSessionId: order.paymentSessionId, redirectTarget: '_modal' });
-      let verified;
-      for (let check = 0; check < 6; check += 1) {
-        verified = await cashfreeRequest(API_ENDPOINTS.CREATORS.CASHFREE_VERIFY, {
-          orderId: attempt.orderId,
-          verificationToken: attempt.verificationToken,
-        });
-        if (verified.paymentStatus !== 'pending' || checkout?.error || check === 5) break;
-        await new Promise((resolve) => setTimeout(resolve, 3000));
-      }
-      if (verified.paymentStatus === 'success') setPaymentSuccess(verified.result);
-      else if (verified.paymentStatus === 'failed') alert('Cashfree payment failed. You can retry the same payment.');
-      else if (verified.paymentStatus === 'cancelled' || (checkout?.error && !verified.hasPendingPayment)) alert('Cashfree checkout was cancelled or could not complete.');
-      else alert('Cashfree payment is pending. Your question will appear after verification.');
-    } catch (error) {
-      alert(error.message || 'Cashfree payment could not complete. Please retry verification before paying again.');
-    } finally {
-      cashfreeBusy.current = false;
-      setIsProcessing(false);
-    }
-  };
-
-  // Helper to load Native Razorpay Checkout Script if user prefers
+  // Helper to load Native Razorpay Checkout Script
   const loadRazorpayScript = () => {
     return new Promise((resolve) => {
       if (typeof window !== 'undefined' && window.Razorpay) {
@@ -659,12 +571,116 @@ function ViewerPaymentContent() {
     });
   };
 
+  // Launch Cashfree Checkout automatically when server-side failover selects Cashfree
+  const launchCashfreeCheckout = async (initRes, attempt, storageKey) => {
+    const cashfree = await loadCashfree(initRes.environment);
+    const checkout = await cashfree.checkout({
+      paymentSessionId: initRes.paymentSessionId,
+      redirectTarget: '_modal',
+    });
+
+    let verified;
+    for (let check = 0; check < 6; check += 1) {
+      verified = await cashfreeRequest(API_ENDPOINTS.CREATORS.PAY_VERIFY, {
+        gateway: 'Cashfree',
+        orderId: initRes.orderId,
+        idempotencyKey: initRes.idempotencyKey || attempt.idempotencyKey,
+        verificationToken: initRes.verificationToken || attempt.verificationToken,
+      });
+      if (verified?.verified || verified?.status !== 'pending' || checkout?.error || check === 5) {
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+    }
+
+    if (verified?.verified) {
+      sessionStorage.removeItem(storageKey);
+      setPaymentSuccess(verified.data || verified);
+    } else if (verified?.status === 'failed') {
+      alert(verified.message || 'Payment failed. You can retry the payment.');
+    } else if (checkout?.error && verified?.status !== 'pending') {
+      alert('Checkout was cancelled or could not complete.');
+    } else {
+      alert(verified?.message || 'Payment is pending confirmation. Your question will appear once verified.');
+    }
+  };
+
+  // Launch Native Razorpay Checkout using server-initialized order_id
+  const launchRazorpayCheckout = async (initRes, attempt, storageKey) => {
+    const isLoaded = await loadRazorpayScript();
+    if (!isLoaded || typeof window === 'undefined' || !window.Razorpay) {
+      throw new Error('Unable to load Razorpay checkout. Please check your connection and retry.');
+    }
+
+    const currentUser = viewerUser || getViewerUser();
+    const numericAmount = parseFloat(amount);
+    const razorpayKey = initRes.keyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
+
+    const options = {
+      key: razorpayKey,
+      amount: initRes.amountPaise || Math.round(numericAmount * 100),
+      currency: initRes.currency || 'INR',
+      order_id: initRes.orderId,
+      name: 'AskMe Live Stream Payouts',
+      description: `Live Stream Question for ${creatorData?.fullName || 'Creator'}`,
+      image: creatorData?.profileImage || undefined,
+      prefill: {
+        name: isAnonymous ? 'Anonymous' : (viewerName || currentUser?.name || ''),
+        email: viewerEmail || currentUser?.email || 'supporter@askme.live',
+        contact: viewerPhone || currentUser?.mobile || currentUser?.phone || '9876543210',
+      },
+      theme: { color: '#EB1000' },
+      handler: async function (response) {
+        setIsProcessing(true);
+        try {
+          const verified = await cashfreeRequest(API_ENDPOINTS.CREATORS.PAY_VERIFY, {
+            gateway: 'Razorpay',
+            orderId: initRes.orderId,
+            idempotencyKey: initRes.idempotencyKey || attempt.idempotencyKey,
+            verificationToken: initRes.verificationToken || attempt.verificationToken,
+            razorpay_order_id: response.razorpay_order_id || initRes.orderId,
+            razorpay_payment_id: response.razorpay_payment_id,
+            razorpay_signature: response.razorpay_signature,
+            paymentMethod,
+          });
+          if (verified?.verified) {
+            sessionStorage.removeItem(storageKey);
+            setPaymentSuccess(verified.data || verified);
+          } else {
+            alert(verified?.message || 'Payment verification pending. Your question will appear once confirmed.');
+          }
+        } catch (err) {
+          console.error('Unified payment verify error:', err);
+          alert(err.message || 'Payment verification failed. Please retry in a moment.');
+        } finally {
+          payBusy.current = false;
+          setIsProcessing(false);
+        }
+      },
+      modal: {
+        ondismiss: function () {
+          payBusy.current = false;
+          setIsProcessing(false);
+        },
+      },
+    };
+
+    const rzp = new window.Razorpay(options);
+    rzp.on('payment.failed', function (resp) {
+      payBusy.current = false;
+      setIsProcessing(false);
+      alert(`Payment Failed: ${resp.error?.description || 'Payment failed or cancelled'}`);
+    });
+    rzp.open();
+  };
+
   const handlePaymentSubmit = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
+    if (payBusy.current) return;
 
     const numericAmount = parseFloat(amount);
-    if (!numericAmount || numericAmount < 40) {
-      alert('Minimum amount is ₹40.');
+    if (!numericAmount || numericAmount < 1) {
+      alert('Minimum amount is ₹1.');
       return;
     }
     if (numericAmount > 99999) {
@@ -697,116 +713,75 @@ function ViewerPaymentContent() {
       return;
     }
 
-    if (paymentGateway === 'Cashfree') {
-      await launchCashfree();
-      return;
-    }
-
-    // Launch Native Razorpay Payment Gateway directly
-    try {
-      await launchNativeRazorpay();
-    } catch (err) {
-      console.warn('Native Razorpay error, using embedded checkout fallback:', err);
-      setShowRazorpayModal(true);
-    }
-  };
-
-  // Complete Payment Process (called by Razorpay Test Gateway or Native Popup)
-  const executePaymentSuccess = async (rzpPaymentId, rzpMethod = 'UPI') => {
+    payBusy.current = true;
     setIsProcessing(true);
-    const currentUser = viewerUser || getViewerUser();
-    const numericAmount = parseFloat(amount);
+    const storageKey = `askme_pay_attempt_${sessionCodeParam}`;
+    let openedRazorpayModal = false;
 
     try {
-      const token = getViewerToken();
+      const currentUser = viewerUser || getViewerUser();
       const payload = {
         sessionCode: sessionCodeParam,
-        sessionId: sessionData?.id || querySessionId || 1,
-        creatorId: creatorData?.id || queryCreatorId || 1,
-        amount: numericAmount,
-        paymentMethod: rzpMethod,
-        gateway: 'Razorpay',
-        gatewayPaymentId: rzpPaymentId || `pay_rzp_${Date.now()}`,
-        gatewayOrderId: `order_rzp_${Date.now()}`,
-        gatewaySignature: `sig_${Math.random().toString(36).substring(2, 12)}`,
+        sessionId: sessionData?.id || querySessionId,
+        creatorId: creatorData?.id || queryCreatorId,
+        amount: String(amount),
         viewerName: isAnonymous ? 'Anonymous' : (viewerName || currentUser?.name || ''),
-        message: message || '',
+        viewerEmail: viewerEmail || currentUser?.email || null,
+        viewerMobile: viewerPhone || currentUser?.mobile || currentUser?.phone || null,
+        message,
         anonymous: isAnonymous,
+        agreedToConsent,
         isVip: isVipMember,
         viewerId: currentUser?.id || null,
-        viewerEmail: viewerEmail || currentUser?.email || null,
-        viewerPhone: viewerPhone || currentUser?.mobile || currentUser?.phone || null,
       };
 
-      const res = await fetch(API_ENDPOINTS.CREATORS.PAY_PROCESS, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      const fingerprint = JSON.stringify(payload);
+      let attempt;
+      try { attempt = JSON.parse(sessionStorage.getItem(storageKey) || 'null'); } catch { attempt = null; }
+
+      if (!attempt || attempt.fingerprint !== fingerprint) {
+        attempt = createCashfreeAttempt(fingerprint);
+        sessionStorage.setItem(storageKey, JSON.stringify(attempt));
+      }
+
+      const initRes = await cashfreeRequest(
+        API_ENDPOINTS.CREATORS.PAY_INIT,
+        {
+          ...payload,
+          idempotencyKey: attempt.idempotencyKey,
         },
-        body: JSON.stringify(payload),
-      });
+        getViewerToken()
+      );
 
-      const data = await res.json();
+      if (initRes?.alreadyPaid) {
+        sessionStorage.removeItem(storageKey);
+        setPaymentSuccess(initRes.data || initRes);
+        return;
+      }
 
-      if (res.ok && data.status === 'success') {
-        setShowRazorpayModal(false);
-        setPaymentSuccess(data.data);
+      attempt = {
+        ...attempt,
+        gateway: initRes.gateway,
+        orderId: initRes.orderId,
+        verificationToken: initRes.verificationToken || attempt.verificationToken,
+      };
+      sessionStorage.setItem(storageKey, JSON.stringify(attempt));
+
+      if (initRes.gateway === 'Cashfree') {
+        await launchCashfreeCheckout(initRes, attempt, storageKey);
       } else {
-        alert(data.message || 'Payment recording failed. Please contact support.');
+        openedRazorpayModal = true;
+        await launchRazorpayCheckout(initRes, attempt, storageKey);
       }
     } catch (err) {
-      console.error('Payment submit callback error:', err);
-      alert('Network error while recording payment.');
+      openedRazorpayModal = false;
+      console.error('Unified payment init error:', err);
+      alert(err.message || 'Unable to initialize payment right now. Please try again.');
     } finally {
-      setIsProcessing(false);
-    }
-  };
-
-  // Launch Native Razorpay JS Popup if key is active
-  const launchNativeRazorpay = async () => {
-    const isLoaded = await loadRazorpayScript();
-    if (!isLoaded) {
-      setShowRazorpayModal(true);
-      return;
-    }
-
-    const currentUser = viewerUser || getViewerUser();
-    const numericAmount = parseFloat(amount);
-    const razorpayKey = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-
-    const options = {
-      key: razorpayKey,
-      amount: Math.round(numericAmount * 100),
-      currency: 'INR',
-      name: 'AskMe Live Stream Payouts',
-      description: `Live Stream Question for ${creatorData?.fullName || 'Creator'}`,
-      image: creatorData?.profileImage || undefined,
-      prefill: {
-        name: isAnonymous ? 'Anonymous' : (viewerName || currentUser?.name || ''),
-        email: viewerEmail || currentUser?.email || 'supporter@askme.live',
-        contact: viewerPhone || currentUser?.mobile || currentUser?.phone || '9876543210',
-      },
-      theme: { color: '#EB1000' },
-      handler: function (response) {
-        executePaymentSuccess(response.razorpay_payment_id, paymentMethod);
-      },
-      modal: {
-        ondismiss: function () {
-          console.log('Razorpay payment modal closed by viewer.');
-        }
+      if (!openedRazorpayModal) {
+        payBusy.current = false;
+        setIsProcessing(false);
       }
-    };
-
-    try {
-      const rzp = new window.Razorpay(options);
-      rzp.on('payment.failed', function (resp) {
-        alert(`Payment Failed: ${resp.error?.description || 'Payment failed or cancelled'}`);
-      });
-      rzp.open();
-    } catch (e) {
-      console.warn('Native Razorpay notice:', e.message);
-      setShowRazorpayModal(true);
     }
   };
 
@@ -1055,7 +1030,7 @@ function ViewerPaymentContent() {
 
                   {/* Preset Chips */}
                   <div className="grid grid-cols-5 gap-2 mb-3">
-                    {['40', '50', '100', '250', '500'].map(val => (
+                    {['1', '50', '100', '250', '500'].map(val => (
                       <button
                         key={val}
                         type="button"
@@ -1074,12 +1049,12 @@ function ViewerPaymentContent() {
                     <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white font-black text-base">₹</span>
                     <input
                       type="number"
-                      min="40"
+                      min="1"
                       max="99999"
                       required
                       value={amount}
                       onChange={(e) => setAmount(e.target.value)}
-                      placeholder="Enter amount (₹40 - ₹99,999)"
+                      placeholder="Enter amount (₹1 - ₹99,999)"
                       className="w-full rounded-2xl bg-[#0A0A0F] border border-[#1C1C26] pl-8 pr-4 py-3 text-base text-white font-bold placeholder-[#8B8B96] focus:outline-none focus:border-[#00F5D4] transition"
                     />
                   </div>
@@ -1206,37 +1181,6 @@ function ViewerPaymentContent() {
                     placeholder="Ask a question or send a shoutout to appear live on stream overlay..."
                     className={`w-full rounded-2xl bg-[#0A0A0F] border p-3 text-xs text-white placeholder-[#8B8B96] focus:outline-none transition ${message.length >= maxCharLimit ? 'border-[#FF3D71] focus:border-[#FF3D71]' : 'border-[#1C1C26] focus:border-[#00F5D4]'}`}
                   />
-                </div>
-
-                {/* Payment Gateway Selector */}
-                <div className="mt-4 mb-1">
-                  <label className="text-xs font-bold text-white mb-2 block">
-                    Select Payment Gateway <span className="text-[#FF3D71]">*</span>
-                  </label>
-                  <div className="flex items-center gap-4">
-                    <label className={`flex items-center gap-2.5 cursor-pointer bg-[#0A0A0F] border py-2.5 px-4 rounded-xl text-xs font-semibold text-white transition ${paymentGateway === 'Razorpay' ? 'border-[#00F5D4] bg-[#00F5D4]/10' : 'border-[#1C1C26] hover:border-[#28283C]'}`}>
-                      <input
-                        type="radio"
-                        name="paymentGateway"
-                        value="Razorpay"
-                        checked={paymentGateway === 'Razorpay'}
-                        onChange={(e) => setPaymentGateway(e.target.value)}
-                        className="h-4 w-4 text-[#00F5D4] focus:ring-[#00F5D4] accent-[#00F5D4] cursor-pointer"
-                      />
-                      <span>Razorpay</span>
-                    </label>
-                    <label className={`flex items-center gap-2.5 cursor-pointer bg-[#0A0A0F] border py-2.5 px-4 rounded-xl text-xs font-semibold text-white transition ${paymentGateway === 'Cashfree' ? 'border-[#00F5D4] bg-[#00F5D4]/10' : 'border-[#1C1C26] hover:border-[#28283C]'}`}>
-                      <input
-                        type="radio"
-                        name="paymentGateway"
-                        value="Cashfree"
-                        checked={paymentGateway === 'Cashfree'}
-                        onChange={(e) => setPaymentGateway(e.target.value)}
-                        className="h-4 w-4 text-[#00F5D4] focus:ring-[#00F5D4] accent-[#00F5D4] cursor-pointer"
-                      />
-                      <span>Cashfree</span>
-                    </label>
-                  </div>
                 </div>
 
                 {/* Submit / Pay Button */}
@@ -1621,234 +1565,8 @@ function ViewerPaymentContent() {
         </div>
       )}
 
-      {/* CHECKOUT PAYMENT GATEWAY MODAL (PREMIUM PIXEL-PERFECT UI) */}
-      {showRazorpayModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-fadeIn">
-          <div className="bg-[#13131A] border border-[#2A230A] rounded-3xl max-w-md w-full overflow-hidden shadow-2xl relative text-white animate-scale-up max-h-[92vh] flex flex-col">
-
-            {/* STICKY TOP HEADER */}
-            <div className="px-5 sm:px-6 pt-5 pb-3 border-b border-[#1E1E28] flex items-center justify-between shrink-0 bg-[#13131A]">
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setShowRazorpayModal(false)}
-                  className="h-8 w-8 rounded-full bg-[#1C1C26] text-[#8B8B96] hover:text-white flex items-center justify-center cursor-pointer transition"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                </button>
-                <h3 className="font-heading font-black text-lg text-white tracking-tight">
-                  Checkout
-                </h3>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShowRazorpayModal(false)}
-                className="h-8 w-8 rounded-full bg-[#1C1C26] text-[#8B8B96] hover:text-white flex items-center justify-center transition cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {/* SCROLLABLE BODY */}
-            <div className="p-5 sm:p-6 space-y-4 overflow-y-auto scrollbar-none flex-1">
-
-              {/* ORDER SUMMARY */}
-              <div className="p-4 rounded-2xl bg-[#1C1805] border border-[#B38F00]/60 flex items-center justify-between shadow-lg">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="h-10 w-10 rounded-xl bg-[#FFD60A]/15 border border-[#FFD60A]/40 flex items-center justify-center text-xl shrink-0">
-                    💎
-                  </div>
-                  <div className="min-w-0">
-                    <h4 className="font-bold text-sm text-white truncate">
-                      Live Stream Question – {creatorData?.fullName || 'Creator'}
-                    </h4>
-                    <p className="text-[11px] text-[#8B8B96]">Instant Live Stream Payout</p>
-                  </div>
-                </div>
-                <span className="font-heading font-black text-2xl text-[#FFD60A] shrink-0 ml-3">
-                  ₹{amount || '100'}
-                </span>
-              </div>
-
-              {/* PAYMENT METHOD SELECTION */}
-              <div className="space-y-2.5">
-                <label className="text-[11px] font-extrabold text-[#8B8B96] uppercase tracking-wider block">
-                  PAY USING
-                </label>
-
-                <div className="space-y-2">
-                  {[
-                    { id: 'upi', label: 'UPI', desc: 'Paytm, PhonePe, GPay, BHIM', icon: Smartphone },
-                    { id: 'card', label: 'Credit / Debit Card', desc: 'Visa, Mastercard, RuPay', icon: CreditCard },
-                    { id: 'netbanking', label: 'Net Banking', desc: 'All Major Indian Banks', icon: Building2 },
-                    { id: 'wallet', label: 'Wallet', desc: 'Paytm Wallet, Mobikwik', icon: Wallet },
-                  ].map((item) => {
-                    const IconComp = item.icon;
-                    const isSel = razorpayTab === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => setRazorpayTab(item.id)}
-                        className={`w-full p-3.5 rounded-2xl border text-left flex items-center justify-between transition cursor-pointer ${isSel
-                          ? 'bg-[#1F1905] border-[#FFD60A] text-white shadow-md'
-                          : 'bg-[#181820] border-[#22222E] text-[#8B8B96] hover:border-[#333344]'
-                          }`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <IconComp className={`h-5 w-5 ${isSel ? 'text-[#FFD60A]' : 'text-[#8B8B96]'}`} />
-                          <div>
-                            <p className="font-bold text-xs text-white leading-snug">{item.label}</p>
-                            <p className="text-[10px] text-[#8B8B96]">{item.desc}</p>
-                          </div>
-                        </div>
-                        <div
-                          className={`h-4 w-4 rounded-full border flex items-center justify-center ${isSel ? 'border-[#FFD60A] bg-[#FFD60A]' : 'border-[#444455]'
-                            }`}
-                        >
-                          {isSel && <div className="h-1.5 w-1.5 rounded-full bg-black" />}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* CONDITIONAL INPUT FOR UPI */}
-                {razorpayTab === 'upi' && (
-                  <div className="pt-2 space-y-2 animate-fadeIn">
-                    <div className="relative">
-                      <input
-                        type="text"
-                        placeholder="Enter UPI ID (e.g. mobile@upi)"
-                        value={testUpiId}
-                        onChange={(e) => setTestUpiId(e.target.value)}
-                        className="w-full px-4 py-3 rounded-xl bg-[#181820] border border-[#2A2A3A] text-xs text-white placeholder-[#666677] focus:outline-none focus:border-[#FFD60A] transition"
-                      />
-                    </div>
-                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-                      {['success@razorpay', 'gpay@upi', 'paytm@upi'].map((upiPreset) => (
-                        <button
-                          key={upiPreset}
-                          type="button"
-                          onClick={() => setTestUpiId(upiPreset)}
-                          className="px-2.5 py-1 rounded-lg bg-[#181820] border border-[#2A2A3A] text-[10px] font-semibold text-[#8B8B96] hover:text-white hover:border-[#FFD60A]/50 transition shrink-0 cursor-pointer"
-                        >
-                          {upiPreset}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* CONDITIONAL INPUT FOR CARD */}
-                {razorpayTab === 'card' && (
-                  <div className="pt-2 space-y-2.5 animate-fadeIn">
-                    <div>
-                      <label className="block text-[10px] font-bold text-[#8B8B96] mb-1">Card Number</label>
-                      <div className="relative">
-                        <CreditCard className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#8B8B96]" />
-                        <input
-                          type="text"
-                          placeholder="Card Number (e.g. 4111 1111 1111 1111)"
-                          value={testCardNumber}
-                          onChange={(e) => setTestCardNumber(e.target.value)}
-                          className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#181820] border border-[#2A2A3A] text-xs text-white font-mono placeholder-[#666677] focus:outline-none focus:border-[#FFD60A] transition"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="block text-[10px] font-bold text-[#8B8B96] mb-1">Expiry Date</label>
-                        <input
-                          type="text"
-                          placeholder="MM/YY"
-                          value={testCardExpiry}
-                          onChange={(e) => setTestCardExpiry(e.target.value)}
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#181820] border border-[#2A2A3A] text-xs text-white font-mono placeholder-[#666677] focus:outline-none focus:border-[#FFD60A] transition"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-bold text-[#8B8B96] mb-1">CVV / CVC</label>
-                        <div className="relative">
-                          <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#8B8B96]" />
-                          <input
-                            type="password"
-                            maxLength={3}
-                            placeholder="123"
-                            value={testCardCvv}
-                            onChange={(e) => setTestCardCvv(e.target.value)}
-                            className="w-full pl-8 pr-3.5 py-2.5 rounded-xl bg-[#181820] border border-[#2A2A3A] text-xs text-white font-mono placeholder-[#666677] focus:outline-none focus:border-[#FFD60A] transition"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* CONDITIONAL FOR NET BANKING */}
-                {razorpayTab === 'netbanking' && (
-                  <div className="pt-2 space-y-2 animate-fadeIn">
-                    <div className="grid grid-cols-2 gap-2">
-                      {['HDFC Bank', 'ICICI Bank', 'SBI Bank', 'Axis Bank'].map((b) => (
-                        <button
-                          key={b}
-                          type="button"
-                          onClick={() => setSelectedBank(b)}
-                          className={`p-2.5 rounded-xl text-xs font-bold border transition text-left flex items-center justify-between cursor-pointer ${selectedBank === b
-                            ? 'bg-[#1F1905] border-[#FFD60A] text-[#FFD60A]'
-                            : 'bg-[#181820] border-[#2A2A3A] text-[#8B8B96] hover:text-white'
-                            }`}
-                        >
-                          <span>{b}</span>
-                          {selectedBank === b && <CheckCircle2 className="h-3.5 w-3.5 text-[#FFD60A]" />}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* CONDITIONAL FOR WALLET */}
-                {razorpayTab === 'wallet' && (
-                  <div className="pt-2 grid grid-cols-2 gap-2 animate-fadeIn">
-                    {['Paytm Wallet', 'PhonePe', 'Mobikwik', 'Amazon Pay'].map((w) => (
-                      <div
-                        key={w}
-                        className="p-3 rounded-xl bg-[#181820] border border-[#2A2A3A] text-xs text-white font-bold flex items-center justify-between"
-                      >
-                        <span>{w}</span>
-                        <span className="text-[10px] text-[#00E676] font-semibold">Active</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* STICKY FOOTER CTA BUTTON */}
-            <div className="p-5 sm:p-6 pt-2 border-t border-[#1E1E28] bg-[#13131A] shrink-0">
-              <button
-                type="button"
-                disabled={isProcessing}
-                onClick={() => executePaymentSuccess(`pay_rzp_${Date.now()}`, razorpayTab.toUpperCase())}
-                className="w-full py-4 px-4 rounded-full bg-gradient-to-r from-[#EB1000] to-[#CC0E00] hover:from-[#CC0E00] hover:to-[#EB1000] text-white font-black text-sm transition shadow-xl shadow-[#EB1000]/30 flex items-center justify-center gap-2 cursor-pointer"
-              >
-                {isProcessing ? (
-                  <>
-                    <RefreshCw className="h-4 w-4 animate-spin" /> Processing Payment...
-                  </>
-                ) : (
-                  <span>Pay ₹{amount}</span>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       <footer className="border-t border-[#1C1C26] py-4 text-center text-xs text-[#8B8B96] space-y-1">
-        <p>&copy; 2026 AskMe (Futurepast ventures LLP). All rights reserved.</p>
+        <p>&copy; 2026 Ask-Me.Live (Futurepast ventures LLP). All rights reserved.</p>
         <p className="text-[11px] text-[#717182]">Creators keep {formattedPercentage} of eligible revenue, subject to applicable terms, fees, eligibility and payment conditions.</p>
       </footer>
     </div>

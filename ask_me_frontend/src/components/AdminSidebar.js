@@ -131,6 +131,7 @@ export default function AdminSidebar({ activeTab: propsActiveTab, setActiveTab, 
         { id: 'kyc_pending', label: 'Pending KYC', path: '/admin/kyc/pending' },
         { id: 'kyc_approved', label: 'Approved KYC', path: '/admin/kyc/approved' },
         { id: 'kyc_rejected', label: 'Rejected KYC', path: '/admin/kyc/rejected' },
+        { id: 'kyc_not_submitted', label: 'Not Submitted KYC', path: '/admin/kyc/not-submitted' },
       ],
     },
     {

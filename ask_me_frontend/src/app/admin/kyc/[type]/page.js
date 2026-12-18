@@ -17,6 +17,8 @@ export default function AdminKycTypePage() {
     pending: 'kyc_pending',
     approved: 'kyc_approved',
     rejected: 'kyc_rejected',
+    'not-submitted': 'kyc_not_submitted',
+    not_submitted: 'kyc_not_submitted',
   };
 
   const activeSubTab = subTabMap[type] || 'kyc_pending';

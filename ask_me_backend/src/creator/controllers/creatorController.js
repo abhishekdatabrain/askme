@@ -371,9 +371,12 @@ const processViewerDonation = async (req, res, next) => {
  */
 const handlePaymentWebhook = async (req, res, next) => {
   try {
-    const result = await handlePaymentWebhookService(req.body, req.headers);
+    const result = await handlePaymentWebhookService(req.body, req.headers, req.rawBody);
     return res.status(200).json(result);
   } catch (error) {
+    if (error.statusCode === 401) {
+      return res.status(401).json({ status: "fail", message: error.message });
+    }
     return res.status(200).json({ status: "success", message: "Webhook processed" });
   }
 };
@@ -383,6 +386,48 @@ const {
   verifyCashfreeOrderService,
   handleCashfreeWebhookService,
 } = require("../../services/cashfreePgService");
+const {
+  initializePaymentAttemptService,
+  verifyPaymentAttemptService,
+} = require("../../services/paymentFailoverService");
+
+/**
+ * Initialize Unified Payment Order (Razorpay primary -> automatic Cashfree fallback)
+ */
+const initPaymentOrder = async (req, res, next) => {
+  try {
+    const result = await initializePaymentAttemptService(req.body, req.user);
+    return res.status(200).json({ status: "success", ...result, data: result });
+  } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        status: "fail",
+        code: error.code || null,
+        message: error.message,
+      });
+    }
+    next(error);
+  }
+};
+
+/**
+ * Verify Unified Payment Order & Execute Paid-Question Workflow Once
+ */
+const verifyUnifiedPayment = async (req, res, next) => {
+  try {
+    const result = await verifyPaymentAttemptService(req.body);
+    return res.status(200).json({ status: "success", ...result, data: result });
+  } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        status: "fail",
+        code: error.code || null,
+        message: error.message,
+      });
+    }
+    next(error);
+  }
+};
 
 /**
  * Create Cashfree Payment Order
@@ -419,9 +464,12 @@ const verifyCashfreeOrder = async (req, res, next) => {
  */
 const handleCashfreePaymentWebhook = async (req, res, next) => {
   try {
-    const result = await handleCashfreeWebhookService(req.body, req.headers);
+    const result = await handleCashfreeWebhookService(req.body, req.headers, req.rawBody);
     return res.status(200).json(result);
   } catch (error) {
+    if (error.statusCode === 401) {
+      return res.status(401).json({ status: "fail", message: error.message });
+    }
     return res.status(200).json({ status: "success", message: "Webhook received" });
   }
 };
@@ -1363,6 +1411,8 @@ module.exports = {
   updateSessionQrStatus,
   getPublicSessionDetails,
   processViewerDonation,
+  initPaymentOrder,
+  verifyUnifiedPayment,
   getOverlayData,
   getOverlayAlerts,
   handlePaymentWebhook,

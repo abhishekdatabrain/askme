@@ -343,7 +343,7 @@ export default function CreatorKycPage() {
                 },
                 body: JSON.stringify({
                     verificationId,
-                    name: panVerificationData?.registeredName || formData.fullName,
+                    name: formData.fullName,
                 }),
             });
 
@@ -373,12 +373,6 @@ export default function CreatorKycPage() {
                 setDigiCardStep(5);
 
                 toast.success(`Aadhaar Verified via DigiLocker! Name: ${aadhaarName}`, 'DigiLocker Verified');
-
-                // If PAN is already verified, trigger backend identity match
-                const panName = panVerificationData?.registeredName || formData.fullName;
-                if (panVerificationData?.verified) {
-                    runIdentityMatch(panName, aadhaarName);
-                }
 
                 // Clear query params from URL
                 if (typeof window !== 'undefined' && window.history) {
@@ -449,7 +443,7 @@ export default function CreatorKycPage() {
                     securityPin: digiLockerPin.trim(),
                     refId: digiLockerRefId,
                     aadhaarNumber: formData.aadhaarNumber,
-                    name: panVerificationData?.registeredName || formData.fullName,
+                    name: formData.fullName,
                 }),
             });
             const data = await res.json();
@@ -479,12 +473,6 @@ export default function CreatorKycPage() {
 
                 setShowDigiLockerOtpBox(false);
                 toast.success(`Aadhaar Verified via DigiLocker OTP! Name: ${aadhaarName}`, 'DigiLocker Verified');
-
-                // Trigger PAN-Aadhaar identity match if PAN is verified
-                const panName = panVerificationData?.registeredName || formData.fullName;
-                if (panVerificationData?.verified) {
-                    runIdentityMatch(panName, aadhaarName);
-                }
             } else {
                 setAadhaarVerificationData(null);
                 toast.error(data.message || 'Invalid DigiLocker OTP. Verification failed.', 'Verification Failed');
@@ -535,7 +523,8 @@ export default function CreatorKycPage() {
         }
     };
 
-    // --- STEP 2: PAN Verification Handler ---
+    // --- STEP 2: PAN Verification Handler (Commented out — PAN verification disabled) ---
+    /*
     const handleVerifyPan = async () => {
         if (!formData.panNumber || !formData.panNumber.trim()) {
             toast.error('Please enter a PAN Card Number first.', 'PAN Required');
@@ -587,6 +576,7 @@ export default function CreatorKycPage() {
             setIsVerifyingPan(false);
         }
     };
+    */
 
     // --- STEP 2: Aadhaar OKYC Step 1 (Send OTP) ---
     const handleSendAadhaarOtp = async () => {
@@ -642,7 +632,7 @@ export default function CreatorKycPage() {
                     otp: aadhaarOtp.trim(),
                     refId: aadhaarRefId,
                     aadhaarNumber: formData.aadhaarNumber,
-                    name: panVerificationData?.registeredName || formData.fullName,
+                    name: formData.fullName,
                 }),
             });
             const data = await res.json();
@@ -658,12 +648,6 @@ export default function CreatorKycPage() {
                         ...prev,
                         dateOfBirth: prev.dateOfBirth || data.data.dob,
                     }));
-                }
-
-                // If PAN was also verified, trigger backend identity match
-                const panName = panVerificationData?.registeredName || formData.fullName;
-                if (panVerificationData?.verified) {
-                    runIdentityMatch(panName, aadhaarName);
                 }
             } else {
                 setAadhaarVerificationData(null);
@@ -729,7 +713,7 @@ export default function CreatorKycPage() {
             return;
         }
 
-        const verifiedIdentity = aadhaarVerificationData?.registeredName || panVerificationData?.registeredName || formData.accountHolderName || formData.fullName;
+        const verifiedIdentity = aadhaarVerificationData?.registeredName || formData.accountHolderName || formData.fullName;
 
         try {
             setIsVerifyingBank(true);
@@ -1136,9 +1120,6 @@ export default function CreatorKycPage() {
     };
 
     const validateStep2 = () => {
-        if (!panVerificationData?.verified) {
-            return 'Please complete PAN Card verification via Cashfree first.';
-        }
         if (!aadhaarVerificationData?.verified) {
             return 'Please complete Aadhaar verification via DigiLocker or Aadhaar OTP.';
         }
@@ -1240,7 +1221,7 @@ export default function CreatorKycPage() {
 
             const payload = {
                 creatorId,
-                fullName: aadhaarVerificationData?.registeredName || panVerificationData?.registeredName || formData.fullName,
+                fullName: aadhaarVerificationData?.registeredName || formData.fullName,
                 mobileNumber: `${formData.mobileCountryCode} ${formData.mobileNumber}`,
                 category: formData.category,
                 socialMediaUrl: formData.socialMediaUrl,
@@ -1253,10 +1234,10 @@ export default function CreatorKycPage() {
                 pincode: formData.pincode,
 
                 // PAN Info
-                panNumber: panVerificationData?.panNumber || formData.panNumber,
-                panHolderName: panVerificationData?.registeredName || '',
-                panReferenceId: panVerificationData?.referenceId || '',
-                panStatus: panVerificationData?.verified ? 'verified' : 'pending',
+                panNumber: formData.panNumber,
+                panHolderName: formData.fullName,
+                panReferenceId: '',
+                panStatus: 'pending',
 
                 // Aadhaar OKYC Info
                 documentType: 'pan_card',
@@ -1995,58 +1976,33 @@ export default function CreatorKycPage() {
                                                     1. PAN Card Verification
                                                 </h4>
                                             </div>
-                                            {panVerificationData?.verified ? (
-                                                <span className="text-[11px] font-extrabold text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-lg border border-emerald-500/30 flex items-center gap-1.5">
-                                                    <CheckCircle2 className="h-3.5 w-3.5" /> PAN Verified
-                                                </span>
-                                            ) : (
-                                                <span className="text-[10px] font-bold text-amber-500 bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/30">
-                                                    Required
-                                                </span>
-                                            )}
                                         </div>
 
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                             <div>
                                                 <label className={`block text-xs font-extrabold mb-2 ${theme === 'light' ? 'text-[#0F172A]' : 'text-[#E2E8F0]'}`}>
-                                                    PAN Number (10 Digits) *
+                                                    PAN Number (10 Digits)
                                                 </label>
                                                 <div className="relative">
                                                     <input
                                                         type="text"
                                                         maxLength={10}
-                                                        required
                                                         value={formData.panNumber}
                                                         onChange={(e) => handleInputChange('panNumber', e.target.value.toUpperCase())}
                                                         placeholder="e.g. ABCDE1234F"
-                                                        className={`w-full px-4 py-3.5 rounded-xl border text-xs outline-none font-mono uppercase font-bold tracking-wider pr-28 transition-all ${theme === 'light' ? 'bg-[#F8FAFC] border-[#CBD5E1] text-[#0F172A] focus:border-[#FF3B30]' : 'bg-[#0B0B12] border-[#26263A] text-white focus:border-[#FF3B30]'
+                                                        className={`w-full px-4 py-3.5 rounded-xl border text-xs outline-none font-mono uppercase font-bold tracking-wider transition-all ${theme === 'light' ? 'bg-[#F8FAFC] border-[#CBD5E1] text-[#0F172A] focus:border-[#FF3B30]' : 'bg-[#0B0B12] border-[#26263A] text-white focus:border-[#FF3B30]'
                                                             }`}
                                                     />
-                                                    {panVerificationData?.verified ? (
-                                                        <span className="absolute right-2 top-1/2 -translate-y-1/2 px-3 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[11px] font-extrabold flex items-center gap-1.5">
-                                                            <CheckCircle2 className="w-3.5 h-3.5" /> Verified
-                                                        </span>
-                                                    ) : (
-                                                        <button
-                                                            type="button"
-                                                            onClick={handleVerifyPan}
-                                                            disabled={isVerifyingPan || !formData.panNumber}
-                                                            className="absolute right-2 top-1/2 -translate-y-1/2 px-4 py-2 rounded-lg bg-gradient-to-r from-[#FF3B30] to-[#EB1000] hover:from-[#FF4D43] hover:to-[#FF1A0A] shadow-md shadow-[#EB1000]/25 text-white text-[11px] font-extrabold transition shadow-md disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
-                                                        >
-                                                            {isVerifyingPan ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : 'Verify'}
-                                                        </button>
-                                                    )}
                                                 </div>
                                             </div>
 
                                             <div>
                                                 <label className={`block text-xs font-extrabold mb-2 ${theme === 'light' ? 'text-[#0F172A]' : 'text-[#E2E8F0]'}`}>
-                                                    Name (as per PAN)
+                                                    Name
                                                 </label>
                                                 <input
                                                     type="text"
-                                                    readOnly={!!panVerificationData?.registeredName}
-                                                    value={panVerificationData?.registeredName || formData.fullName}
+                                                    value={formData.fullName}
                                                     onChange={(e) => handleInputChange('fullName', e.target.value)}
                                                     placeholder="Rohit Kumar"
                                                     className={`w-full px-4 py-3.5 rounded-xl border text-xs outline-none font-medium ${theme === 'light' ? 'bg-[#F8FAFC] border-[#CBD5E1] text-[#0F172A]' : 'bg-[#0B0B12] border-[#26263A] text-white'
@@ -2055,66 +2011,6 @@ export default function CreatorKycPage() {
                                                 />
                                             </div>
                                         </div>
-
-                                        {/* Green Verified Alert Notice */}
-                                        {panVerificationData?.verified && (
-                                            <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 space-y-1 text-xs">
-                                                <div className="font-extrabold flex items-center gap-2 text-sm">
-                                                    <Check className="w-4 h-4 text-emerald-400 shrink-0 stroke-[3]" />
-                                                    <span>PAN verified successfully</span>
-                                                </div>
-                                                <p className="text-xs opacity-90 pl-6 text-emerald-300">
-                                                    You can now proceed to Aadhaar verification using DigiLocker below.
-                                                </p>
-                                            </div>
-                                        )}
-
-                                        {/* PAN to GSTIN Lookup */}
-                                        {formData.panNumber && formData.panNumber.length === 10 && (
-                                            <div className="pt-1">
-                                                <button
-                                                    type="button"
-                                                    onClick={handleFetchGstin}
-                                                    disabled={isFetchingGstin}
-                                                    className={`w-full py-3 px-4 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-2 transition cursor-pointer ${theme === 'light'
-                                                        ? 'bg-[#F1F5F9] border-[#CBD5E1] text-[#0F172A] hover:bg-[#E2E8F0]'
-                                                        : 'bg-[#1A1A2A] border-[#2E2E44] text-white hover:bg-[#222238]'
-                                                        }`}
-                                                >
-                                                    {isFetchingGstin ? (
-                                                        <><RefreshCw className="h-4 w-4 animate-spin" /> Fetching Registered GSTINs...</>
-                                                    ) : (
-                                                        <><Building2 className="h-4 w-4 text-[#00F5D4]" /> Fetch Registered GSTINs (PAN to GSTIN)</>
-                                                    )}
-                                                </button>
-
-                                                {gstinData && (
-                                                    <div className="mt-3 p-4 rounded-2xl border bg-[#0B0B12] border-[#26263A] space-y-2.5 text-xs">
-                                                        <div className="flex items-center justify-between text-[#00F5D4] font-bold text-xs">
-                                                            <span>Registered GSTIN Details ({gstinData.count || 0})</span>
-                                                            <span className="text-gray-400 font-mono">PAN: {gstinData.pan}</span>
-                                                        </div>
-                                                        {gstinData.gstinList && gstinData.gstinList.length > 0 ? (
-                                                            <div className="space-y-2">
-                                                                {gstinData.gstinList.map((item, idx) => (
-                                                                    <div key={idx} className="p-3 rounded-xl bg-[#141422] border border-[#26263A] flex items-center justify-between text-xs">
-                                                                        <div>
-                                                                            <span className="font-mono font-bold text-white block">{item.gstin}</span>
-                                                                            <span className="text-[#94A3B8] text-[11px]">{item.businessName} &bull; {item.state}</span>
-                                                                        </div>
-                                                                        <span className="px-2.5 py-1 rounded-lg text-[10px] font-extrabold bg-[#00E676]/10 text-[#00E676] border border-[#00E676]/30">
-                                                                            {item.status || 'Active'}
-                                                                        </span>
-                                                                    </div>
-                                                                ))}
-                                                            </div>
-                                                        ) : (
-                                                            <p className="text-xs text-gray-400">No active GSTIN registration found for this PAN card.</p>
-                                                        )}
-                                                    </div>
-                                                )}
-                                            </div>
-                                        )}
                                     </div>
 
                                     {/* SECTION 2: DIGILOCKER AADHAAR VERIFICATION */}
@@ -2273,7 +2169,7 @@ export default function CreatorKycPage() {
                                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-left pt-1">
                                                         <div className="p-3 rounded-xl bg-[#0B0B12] border border-[#26263A] text-white">
                                                             <span className="text-gray-400 text-[10px] block font-medium uppercase">Verified Name</span>
-                                                            <span className="font-extrabold text-xs uppercase tracking-wide">{aadhaarVerificationData?.registeredName || panVerificationData?.registeredName || formData.fullName}</span>
+                                                            <span className="font-extrabold text-xs uppercase tracking-wide">{aadhaarVerificationData?.registeredName || formData.fullName}</span>
                                                         </div>
                                                         <div className="p-3 rounded-xl bg-[#0B0B12] border border-[#26263A] text-white">
                                                             <span className="text-gray-400 text-[10px] block font-medium uppercase">DOB & Gender</span>
@@ -2304,7 +2200,7 @@ export default function CreatorKycPage() {
                                         </button>
                                         <button
                                             type="submit"
-                                            disabled={!panVerificationData?.verified || !aadhaarVerificationData?.verified}
+                                            disabled={!aadhaarVerificationData?.verified}
                                             className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-[#FF3B30] to-[#EB1000] hover:from-[#FF4D43] hover:to-[#FF1A0A] text-white font-black text-xs uppercase tracking-wider shadow-xl shadow-[#EB1000]/30 hover:scale-[1.02] transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
                                         >
                                             <span>Continue to Bank Details</span>
@@ -2526,7 +2422,7 @@ export default function CreatorKycPage() {
                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                                                 <div>
                                                     <span className="text-[10px] text-gray-400 block">Legal Name</span>
-                                                    <span className="font-bold">{aadhaarVerificationData?.registeredName || panVerificationData?.registeredName || formData.fullName}</span>
+                                                    <span className="font-bold">{aadhaarVerificationData?.registeredName || formData.fullName}</span>
                                                 </div>
                                                 <div>
                                                     <span className="text-[10px] text-gray-400 block">Mobile & Category</span>
@@ -2541,25 +2437,18 @@ export default function CreatorKycPage() {
                                                 <span className="font-extrabold uppercase text-[10px] tracking-wider text-[#8B8B96]">2. Document Proof</span>
                                                 <div className="flex items-center gap-2">
                                                     <span className="text-[#00E676] font-bold text-[11px] flex items-center gap-1">
-                                                        <CheckCircle2 className="h-3.5 w-3.5" /> PAN Verified
-                                                    </span>
-                                                    <span className="text-[#00E676] font-bold text-[11px] flex items-center gap-1">
                                                         <CheckCircle2 className="h-3.5 w-3.5" /> Aadhaar Verified
                                                     </span>
                                                 </div>
                                             </div>
-                                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                                                 <div>
                                                     <span className="text-[10px] text-gray-400 block">PAN Number</span>
-                                                    <span className="font-mono font-bold text-[#EB1000] uppercase">{panVerificationData?.panNumber || formData.panNumber}</span>
+                                                    <span className="font-mono font-bold text-[#EB1000] uppercase">{formData.panNumber || 'Not provided'}</span>
                                                 </div>
                                                 <div>
                                                     <span className="text-[10px] text-gray-400 block">Aadhaar e-KYC</span>
                                                     <span className="font-mono font-bold text-[#00F5D4]">{aadhaarVerificationData?.maskedAadhaar || `XXXXXXXX${formData.aadhaarNumber.slice(-4)}`}</span>
-                                                </div>
-                                                <div>
-                                                    <span className="text-[10px] text-gray-400 block">PAN / Aadhaar Match</span>
-                                                    <span className="font-bold text-[#00E676]">✓ Identity Match</span>
                                                 </div>
                                             </div>
                                         </div>

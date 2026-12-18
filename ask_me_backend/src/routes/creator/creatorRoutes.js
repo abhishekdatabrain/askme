@@ -25,6 +25,8 @@ const {
   updateSessionQrStatus,
   getPublicSessionDetails,
   processViewerDonation,
+  initPaymentOrder,
+  verifyUnifiedPayment,
   getOverlayData,
   getOverlayAlerts,
   handlePaymentWebhook,
@@ -97,6 +99,8 @@ router.post('/account/recover', recoverCreatorAccount);
  * Public Viewer Payment & Overlay Routes
  */
 router.get('/pay/session/:sessionCode', getPublicSessionDetails);
+router.post('/pay/init', initPaymentOrder);
+router.post('/pay/verify', verifyUnifiedPayment);
 router.post('/pay/process', processViewerDonation);
 router.post('/pay/webhook', handlePaymentWebhook);
 router.post('/pay/cashfree/order', createCashfreeOrder);

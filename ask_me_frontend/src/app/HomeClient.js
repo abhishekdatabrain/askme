@@ -301,7 +301,7 @@ export default function Home() {
               banner: getMediaUrl(item.session?.thumbnail || item.banner) || DEFAULT_BANNER,
               category: item.category || item.session?.category || 'Technology',
               platform: item.session?.platform?.toLowerCase() || item.platform || 'youtube',
-              minFee: item.minFee || item.session?.minDonationAmount || 100,
+              minFee: item.minFee || item.session?.minDonationAmount ,
               subscribers: subsFormatted,
               sessionCode: item.session?.sessionCode,
               rating: item.rating,
@@ -1207,7 +1207,7 @@ export default function Home() {
                     </span>
 
                     <span className="px-3.5 py-1 rounded-full bg-[#121420]/80 backdrop-blur-md border border-white/10 text-white text-xs font-bold shadow-md">
-                      AskMe Live
+                      Ask-Me.Live
                     </span>
                   </div>
 
@@ -1320,7 +1320,7 @@ export default function Home() {
                     />
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-white font-extrabold text-sm sm:text-base">AskMe Live</span>
+                        <span className="text-white font-extrabold text-sm sm:text-base">Ask-Me.Live</span>
                         <span className="h-2.5 w-2.5 rounded-full bg-[#EB1000] animate-pulse"></span>
                       </div>
                       <div className="text-[10px] font-mono font-extrabold text-[#EB1000] uppercase tracking-wider">
@@ -1449,7 +1449,7 @@ export default function Home() {
 
                 {/* Title & Subtitle */}
                 <h3 className="text-[20px] sm:text-[22px] font-heading font-extrabold text-white tracking-tight mb-2">
-                  ASKME APP
+                  ASK-ME.LIVE APP
                 </h3>
                 <p className="text-[13px] sm:text-[14px] text-[#8E8E9F] leading-relaxed">
                   Native push notifications delivered straight to your lock screen with instant tap-to-clip re watch.
@@ -1463,7 +1463,7 @@ export default function Home() {
                     <div className="w-5 h-5 rounded bg-[#EB1000] text-white flex items-center justify-center font-black text-[10px]">
                       A
                     </div>
-                    <span className="font-extrabold text-white text-xs">AskMe</span>
+                    <span className="font-extrabold text-white text-xs">Ask-Me.Live</span>
                   </div>
                   <span className="text-[10px] text-[#7A7A8E]">Just Now</span>
                 </div>
@@ -1538,14 +1538,14 @@ export default function Home() {
               <div className="p-4 rounded-2xl bg-[#09090F] border border-[#1E1E2C] space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-extrabold text-white text-xs">AskMe Official</span>
+                    <span className="font-extrabold text-white text-xs">Ask-Me.Live Official</span>
                     <CheckCircle2 className="h-3.5 w-3.5 text-[#00F5D4] fill-[#00F5D4]" />
                   </div>
                   <span className="text-[10px] text-[#7A7A8E]">14:24</span>
                 </div>
                 <div className="p-3 rounded-xl bg-[#0D1F17] border border-[#153D2A] space-y-1 mt-1">
                   <div className="text-xs font-extrabold text-[#25D366] flex items-center gap-1.5">
-                    🔔 Askme answered your question!
+                    🔔 Ask-me.live answered your question!
                   </div>
                   <div className="text-[11px] text-[#A0C0AA] leading-snug">
                     "I'm using the Sony FX3 paired with 24-70 GM II..."
@@ -2675,7 +2675,7 @@ export default function Home() {
             </div>
           </div>
 
-          {/* CATEGORY PILLS ROW WITH MUSIC ICONS & ACTIVE WHITE PILL WITH RED RING */}
+          {/* CATEGORY PILLS ROW */}
           <div className="flex items-center gap-3 overflow-x-auto pb-2 pt-2 scrollbar-none relative">
             <div className="flex items-center gap-3 shrink-0">
               {categoriesList.map((cat) => {
@@ -2688,7 +2688,7 @@ export default function Home() {
                       setCreatorPageIndex(0);
                     }}
                     className={`px-5 py-2.5 rounded-full text-xs font-bold shrink-0 transition-all flex items-center gap-2 cursor-pointer ${isActive
-                      ? 'bg-white text-black border-2 border-white ring-2 ring-[#EB1000] shadow-[0_0_20px_rgba(235,16,0,0.5)] font-extrabold'
+                      ? 'bg-[#EB1000] text-white font-black border border-[#EB1000] shadow-md shadow-[#EB1000]/20'
                       : 'bg-[#0F0F18] text-[#9E9EB2] border border-[#242436] hover:text-white hover:border-[#383850]'
                       }`}
                   >
@@ -2727,9 +2727,9 @@ export default function Home() {
                       }
                     }}
                     onSelectCreator={() => {
-                      const handleClean = (creator.cleanUsername || creator.handle || '').replace(/^@+/, '');
-                      if (handleClean) {
-                        router.push(`/creator/${handleClean}`);
+                      const targetCreatorId = creator.creatorId || creator.id;
+                      if (targetCreatorId) {
+                        router.push(`/creator/${targetCreatorId}`);
                       } else {
                         router.push('/');
                       }
@@ -2823,7 +2823,7 @@ export default function Home() {
                     type="button"
                     onClick={() => setSelectedComparisonTab(tab)}
                     className={`px-5 py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${isActive
-                      ? 'bg-white text-black border-2 border-white ring-2 ring-[#EB1000] shadow-[0_0_20px_rgba(235,16,0,0.5)] font-extrabold scale-105'
+                      ? 'bg-[#EB1000] text-white border-2 border-[#EB1000] shadow-[0_0_20px_rgba(235,16,0,0.5)] font-extrabold scale-105'
                       : 'bg-[#0E0E16] border border-[#222234] text-[#8E8E9F] hover:text-white hover:border-[#383850]'
                       }`}
                   >
@@ -3183,7 +3183,7 @@ export default function Home() {
                     key={tab}
                     onClick={() => setSelectedFaqTab(tab)}
                     className={`px-4 py-2 rounded-full text-xs font-bold shrink-0 transition-all ${isActive
-                      ? 'bg-white text-black font-extrabold border-2 border-[#EB1000] shadow-[0_0_15px_rgba(235,16,0,0.4)]'
+                      ? 'bg-[#EB1000] text-white font-extrabold border-2 border-[#EB1000] shadow-[0_0_15px_rgba(235,16,0,0.4)]'
                       : 'bg-[#0F0F18] text-[#8E8E9F] border border-[#242436] hover:text-white hover:border-[#383850]'
                       }`}
                   >

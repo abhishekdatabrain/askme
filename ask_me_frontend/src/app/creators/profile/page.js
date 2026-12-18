@@ -199,7 +199,14 @@ export default function CreatorProfilePage() {
 
   const handleVerifyUpi = async (targetUpi) => {
     const upi = targetUpi !== undefined && typeof targetUpi === 'string' ? targetUpi : bankAccount.upiId;
-    const err = validateUpiRules(upi);
+    const trimmedUpi = String(upi || '').trim();
+    if (!trimmedUpi) {
+      toast.error('Please enter a UPI ID to verify.', 'UPI ID Error');
+      setIsUpiVerified(false);
+      return false;
+    }
+
+    const err = validateUpiRules(trimmedUpi);
     if (err) {
       toast.error(err, 'UPI ID Error');
       setIsUpiVerified(false);
@@ -217,13 +224,15 @@ export default function CreatorProfilePage() {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
-          upiId: upi,
+          upiId: trimmedUpi.toLowerCase(),
           creatorId: profile.id || userObj?.id,
         }),
       });
 
       const data = await res.json();
       if (res.ok && data.status === 'success') {
+        const verifiedUpi = data?.data?.upiId || trimmedUpi.toLowerCase();
+        setBankAccount(prev => ({ ...prev, upiId: verifiedUpi }));
         setIsUpiVerified(true);
         toast.success('UPI ID Verified successfully!', 'UPI ID Verified');
         return true;
@@ -390,18 +399,21 @@ export default function CreatorProfilePage() {
     if (e) e.preventDefault();
 
     if (!isPayoutLocked) {
-      // Validate UPI ID
-      const upiErr = validateUpiRules(bankAccount.upiId);
-      if (upiErr) {
-        toast.error(upiErr, 'UPI ID Error');
-        return;
-      }
-
-      // Auto verify UPI ID if not already verified
-      if (!isUpiVerified) {
-        const verified = await handleVerifyUpi(bankAccount.upiId);
-        if (!verified) {
+      // UPI ID is optional, but when entered it must be valid and verified
+      const cleanUpi = String(bankAccount.upiId || '').trim();
+      if (cleanUpi) {
+        const upiErr = validateUpiRules(cleanUpi);
+        if (upiErr) {
+          toast.error(upiErr, 'UPI ID Error');
           return;
+        }
+
+        // Auto verify UPI ID if not already verified
+        if (!isUpiVerified) {
+          const verified = await handleVerifyUpi(cleanUpi);
+          if (!verified) {
+            return;
+          }
         }
       }
 
@@ -455,7 +467,7 @@ export default function CreatorProfilePage() {
         socialLinks: socialLinks,
         ...(!isPayoutLocked ? {
           paymentInfo: {
-            upiId: bankAccount.upiId,
+            upiId: String(bankAccount.upiId || '').trim().toLowerCase(),
             bankName: bankAccount.bankName,
             accountNumber: bankAccount.accountNumber,
             ifscCode: bankAccount.ifscCode,
@@ -1147,15 +1159,19 @@ export default function CreatorProfilePage() {
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label className={`block text-xs font-bold ${theme === 'light' ? 'text-[#6C757D]' : 'text-[#8B8B96]'}`}>
-                        UPI ID (Instant Payout VPA) *
+                        UPI ID (Instant Payout VPA)
                       </label>
                       {isUpiVerified ? (
                         <span className="px-2.5 py-0.5 rounded-full bg-[#EB1000]/10 text-[#EB1000] border border-[#EB1000]/30 text-[10px] font-bold flex items-center gap-1">
                           <CheckCircle2 className="h-3 w-3 text-[#EB1000]" /> UPI ID Verified
                         </span>
-                      ) : (
+                      ) : String(bankAccount.upiId || '').trim() ? (
                         <span className="text-[10px] text-[#FF3D71] font-semibold">
                           Verification Required
+                        </span>
+                      ) : (
+                        <span className="text-[10px] text-[#8B8B96] font-semibold">
+                          Optional
                         </span>
                       )}
                     </div>
@@ -1164,7 +1180,7 @@ export default function CreatorProfilePage() {
                       <div className="relative flex-1">
                         <input
                           type="text"
-                          required={!isPayoutLocked}
+                          // required={!isPayoutLocked}
                           disabled={isPayoutLocked}
                           readOnly={isPayoutLocked}
                           value={bankAccount.upiId || ''}
@@ -1187,8 +1203,8 @@ export default function CreatorProfilePage() {
                       <button
                         type="button"
                         onClick={() => handleVerifyUpi(bankAccount.upiId)}
-                        disabled={isVerifyingUpi || isUpiVerified || isPayoutLocked}
-                        className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 ${isPayoutLocked
+                        disabled={isVerifyingUpi || isUpiVerified || isPayoutLocked || !String(bankAccount.upiId || '').trim()}
+                        className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed ${isPayoutLocked
                           ? 'bg-[#1C1C26]/40 text-[#8B8B96] border border-[#1C1C26] cursor-not-allowed'
                           : isUpiVerified
                             ? 'bg-[#EB1000]/15 text-[#EB1000] border border-[#EB1000]/40 cursor-default'

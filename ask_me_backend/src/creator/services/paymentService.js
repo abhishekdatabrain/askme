@@ -11,30 +11,14 @@ const { normalizeMoney, subtractMoney } = require("../../utils/money");
 const { sendPaymentReceiptEmailAsync } = require("../../services/emailService");
 
 /**
- * Process Viewer Donation Payment for a Live Session
+ * Validate paid-question donation rules and resolve active session + QR state before payment/order creation.
  */
-const processViewerDonationService = async (data, authenticatedUser = null) => {
-  const {
-    sessionCode,
-    sessionId,
-    creatorId,
-    amount,
-    viewerName,
-    viewerEmail,
-    viewerMobile,
-    message,
-    anonymous,
-    paymentMethod,
-    gateway,
-    gatewayOrderId,
-    gatewayPaymentId,
-    gatewaySignature,
-    viewerId
-  } = data;
+const validateAndResolveDonationSession = async (data = {}) => {
+  const { sessionCode, sessionId, creatorId, amount, message } = data;
 
   const parsedAmount = parseFloat(amount || 0);
-  if (isNaN(parsedAmount) || parsedAmount < 40) {
-    const err = new Error("Minimum donation amount is ₹40.");
+  if (isNaN(parsedAmount) || parsedAmount < 1) {
+    const err = new Error("Minimum donation amount is ₹1.");
     err.statusCode = 400;
     throw err;
   }
@@ -47,7 +31,7 @@ const processViewerDonationService = async (data, authenticatedUser = null) => {
   // Range-based Super Ask character limit validation
   const getSuperAskCharLimit = (amt) => {
     const num = Math.floor(Number(amt) || 0);
-    if (num < 50) return 50;              // ₹40–₹49 = 50 chars
+    if (num < 50) return 50;              // ₹1–₹49 = 50 chars
     if (num < 100) return 60;             // ₹50–₹99 = 60 chars
     if (num < 200) return 150;            // ₹100–₹199 = 150 chars
     if (num < 400) return 200;            // ₹200–₹399 = 200 chars
@@ -126,6 +110,94 @@ const processViewerDonationService = async (data, authenticatedUser = null) => {
     throw err;
   }
 
+  return { parsedAmount, session, targetCreatorId, targetSessionId };
+};
+
+const formatDonationSuccessResult = async ({
+  donationRecord,
+  paymentMethod,
+  creatorEarnings = 0,
+  platformFee = 0,
+}) => {
+  const queuePosition = (await Donation.count({
+    where: { session_id: donationRecord.session_id, payment_status: "success", status: "not_read" },
+  })) || 1;
+
+  const methodLabels = {
+    upi: "Instant UPI (PhonePe/GPay)",
+    debit_card: "Debit Card (Visa/Mastercard)",
+    credit_card: "Credit Card",
+    netbanking: "Net Banking",
+    wallet: "Wallets (Paytm/Amazon Pay)",
+  };
+
+  return {
+    donationUuid: donationRecord.donation_uuid,
+    donationId: donationRecord.id,
+    sessionId: donationRecord.session_id,
+    creatorId: donationRecord.creator_id,
+    amount: parseFloat(donationRecord.amount || 0),
+    grossAmount: parseFloat(donationRecord.amount || 0),
+    netCreatorEarning: creatorEarnings,
+    platformCommission: platformFee,
+    paymentMethod: methodLabels[String(paymentMethod || "").toLowerCase()] || paymentMethod || "Instant UPI",
+    viewerName: donationRecord.viewer_name,
+    message: donationRecord.message || "",
+    isVip: !!donationRecord.is_vip,
+    queuePosition,
+    queueMessage: `Aap ${queuePosition} number pe hain queue mein.`,
+    paidAt: donationRecord.paid_at,
+  };
+};
+
+/**
+ * Process Viewer Donation Payment for a Live Session
+ */
+const processViewerDonationService = async (data, authenticatedUser = null, options = {}) => {
+  const {
+    sessionCode,
+    viewerName,
+    viewerEmail,
+    viewerMobile,
+    message,
+    anonymous,
+    paymentMethod,
+    gateway,
+    gatewayOrderId,
+    gatewayPaymentId,
+    viewerId
+  } = data;
+
+  const { externalTransaction = null, deferSideEffects = false } = options || {};
+
+  const { parsedAmount, session, targetCreatorId, targetSessionId } = await validateAndResolveDonationSession(data);
+
+  // Idempotency guard on direct payment processing
+  if (gatewayOrderId || gatewayPaymentId) {
+    const existingConditions = [];
+    if (gatewayOrderId) {
+      existingConditions.push({ gateway: gateway || "Razorpay", gateway_order_id: gatewayOrderId });
+    }
+    if (gatewayPaymentId) {
+      existingConditions.push({ gateway_payment_id: gatewayPaymentId });
+    }
+    const existingTxn = await PaymentTransaction.findOne({
+      where: { [Op.or]: existingConditions },
+      ...(externalTransaction ? { transaction: externalTransaction } : {}),
+    });
+    if (existingTxn) {
+      const existingDonation = await Donation.findByPk(existingTxn.donation_id, {
+        ...(externalTransaction ? { transaction: externalTransaction } : {}),
+      });
+      if (existingDonation) {
+        return await formatDonationSuccessResult({
+          donationRecord: existingDonation,
+          paymentMethod: existingTxn.payment_method,
+        });
+      }
+    }
+  }
+
   let viewerIdToSave = authenticatedUser?.id || data.viewerId || data.viewer_id || null;
   const viewerEmailToSave = authenticatedUser?.email || viewerEmail || data.viewerEmail || data.viewer_email || null;
   const viewerMobileToSave = viewerMobile || data.viewerMobile || data.viewer_mobile || data.viewerPhone || data.viewer_phone || data.phone_number || data.phone || null;
@@ -186,7 +258,8 @@ const processViewerDonationService = async (data, authenticatedUser = null) => {
   }
   if (data.isVip) isVipMember = true;
 
-  const transaction = await sequelize.transaction();
+  const ownsTransaction = !externalTransaction;
+  const transaction = externalTransaction || (await sequelize.transaction());
 
   try {
     // 1. Create Donation Record
@@ -300,94 +373,102 @@ const processViewerDonationService = async (data, authenticatedUser = null) => {
       { transaction }
     );
 
-    await transaction.commit();
+    if (ownsTransaction) {
+      await transaction.commit();
+    }
 
-    // 6. Notifications & Socket Events (post-transaction commit)
-    (async () => {
-      try {
-        const creatorObj = await Creator.findByPk(targetCreatorId);
-        const creatorName = creatorObj?.full_name || creatorObj?.username || "Creator";
-        const creatorMobile = creatorObj?.mobile;
-
-        // Trigger Automated Payment Receipt Email & GST Tax Invoice PDF
-        if (viewerEmailToSave) {
-          sendPaymentReceiptEmailAsync({
-            viewerEmail: viewerEmailToSave,
-            viewerName: donorDisplayName,
-            creatorName: creatorName,
-            donationId: donationRecord.id,
-            donationUuid: donationRecord.donation_uuid,
-            orderNo: realOrderId,
-            paymentRef: realPaymentId,
-            paymentMethod: paymentMethod ? String(paymentMethod).toUpperCase() : "UPI",
-            amount: parsedAmount,
-            paidAt: donationRecord.paid_at || new Date(),
-          }).catch(err => console.error('[Receipt Service] Error dispatching receipt email:', err.message));
-        }
-
-        if (viewerMobileToSave) {
-          sendAskListedWhatsApp({
-            viewerPhone: viewerMobileToSave,
-            creatorName: creatorName,
-            sessionCode: session?.session_code || sessionCode
-          }).catch(err => console.error('[WhatsApp Service] Error sending ask_listed:', err.message));
-        }
-
-        if (creatorMobile) {
-          sendNewAskReceivedWhatsApp({
-            creatorPhone: creatorMobile,
-            viewerName: donorDisplayName
-          }).catch(err => console.error('[WhatsApp Service] Error sending new_ask_received:', err.message));
-        }
-      } catch (err) {
-        console.error('[WhatsApp Service] Error fetching creator details for notification:', err.message);
-      }
-    })();
-
-    createCreatorNotificationService({
-      creatorId: targetCreatorId,
-      type: "payment_received",
-      title: "New Viewer Payment Received! 💰",
-      message: `₹${parsedAmount.toFixed(2)} payment received from ${donorDisplayName}${message ? `: "${message.trim()}"` : ""}`,
-      referenceType: "donation",
-      referenceId: donationRecord.id,
-    }).catch(() => { });
-
-    // Calculate queue position
     const queuePosition = (await Donation.count({
       where: { session_id: targetSessionId, payment_status: "success", status: "not_read" },
+      ...(ownsTransaction ? {} : { transaction }),
     })) || 1;
 
-    try {
-      const io = getIO();
-      if (io) {
-        const socketPayload = {
-          id: donationRecord.id,
-          sessionId: targetSessionId,
-          senderType: isGuest ? "guest" : "viewer",
-          senderId: viewerIdToSave || 0,
-          senderName: donorDisplayName,
-          donationId: donationRecord.id,
-          amount: parsedAmount,
-          message: message ? message.trim() : `Supported the stream with ₹${parsedAmount}`,
-          messageType: "donation",
-          isVip: isVipMember,
-          isGuest: isGuest,
-          queuePosition,
-          createdAt: new Date(),
-        };
-        io.to(`live_session_${targetSessionId}`).emit("new_donation", socketPayload);
-        io.to(`live_session_${targetSessionId}`).emit("new_message", socketPayload);
-        io.to(`live_session_${targetSessionId}`).emit("viewer_queue_position", {
-          sessionId: targetSessionId,
-          donationId: donationRecord.id,
-          viewerName: donorDisplayName,
-          isVip: isVipMember,
-          queuePosition,
-          message: `Aap ${queuePosition} number pe hain queue mein.`,
-        });
-      }
-    } catch (e) { }
+    // 6. Notifications & Socket Events (executed exactly once after transaction commits)
+    const dispatchPostCommitSideEffects = () => {
+      (async () => {
+        try {
+          const creatorObj = await Creator.findByPk(targetCreatorId);
+          const creatorName = creatorObj?.full_name || creatorObj?.username || "Creator";
+          const creatorMobile = creatorObj?.mobile;
+
+          // Trigger Automated Payment Receipt Email & GST Tax Invoice PDF
+          if (viewerEmailToSave) {
+            sendPaymentReceiptEmailAsync({
+              viewerEmail: viewerEmailToSave,
+              viewerName: donorDisplayName,
+              creatorName: creatorName,
+              donationId: donationRecord.id,
+              donationUuid: donationRecord.donation_uuid,
+              orderNo: realOrderId,
+              paymentRef: realPaymentId,
+              paymentMethod: paymentMethod ? String(paymentMethod).toUpperCase() : "UPI",
+              amount: parsedAmount,
+              paidAt: donationRecord.paid_at || new Date(),
+            }).catch(err => console.error('[Receipt Service] Error dispatching receipt email:', err.message));
+          }
+
+          if (viewerMobileToSave) {
+            sendAskListedWhatsApp({
+              viewerPhone: viewerMobileToSave,
+              creatorName: creatorName,
+              sessionCode: session?.session_code || sessionCode
+            }).catch(err => console.error('[WhatsApp Service] Error sending ask_listed:', err.message));
+          }
+
+          if (creatorMobile) {
+            sendNewAskReceivedWhatsApp({
+              creatorPhone: creatorMobile,
+              viewerName: donorDisplayName
+            }).catch(err => console.error('[WhatsApp Service] Error sending new_ask_received:', err.message));
+          }
+        } catch (err) {
+          console.error('[WhatsApp Service] Error fetching creator details for notification:', err.message);
+        }
+      })();
+
+      createCreatorNotificationService({
+        creatorId: targetCreatorId,
+        type: "payment_received",
+        title: "New Viewer Payment Received! 💰",
+        message: `₹${parsedAmount.toFixed(2)} payment received from ${donorDisplayName}${message ? `: "${message.trim()}"` : ""}`,
+        referenceType: "donation",
+        referenceId: donationRecord.id,
+      }).catch(() => { });
+
+      try {
+        const io = getIO();
+        if (io) {
+          const socketPayload = {
+            id: donationRecord.id,
+            sessionId: targetSessionId,
+            senderType: isGuest ? "guest" : "viewer",
+            senderId: viewerIdToSave || 0,
+            senderName: donorDisplayName,
+            donationId: donationRecord.id,
+            amount: parsedAmount,
+            message: message ? message.trim() : `Supported the stream with ₹${parsedAmount}`,
+            messageType: "donation",
+            isVip: isVipMember,
+            isGuest: isGuest,
+            queuePosition,
+            createdAt: new Date(),
+          };
+          io.to(`live_session_${targetSessionId}`).emit("new_donation", socketPayload);
+          io.to(`live_session_${targetSessionId}`).emit("new_message", socketPayload);
+          io.to(`live_session_${targetSessionId}`).emit("viewer_queue_position", {
+            sessionId: targetSessionId,
+            donationId: donationRecord.id,
+            viewerName: donorDisplayName,
+            isVip: isVipMember,
+            queuePosition,
+            message: `Aap ${queuePosition} number pe hain queue mein.`,
+          });
+        }
+      } catch (e) { }
+    };
+
+    if (!deferSideEffects && ownsTransaction) {
+      dispatchPostCommitSideEffects();
+    }
 
     const methodLabels = {
       upi: "Instant UPI (PhonePe/GPay)",
@@ -397,9 +478,10 @@ const processViewerDonationService = async (data, authenticatedUser = null) => {
       wallet: "Wallets (Paytm/Amazon Pay)",
     };
 
-    return {
+    const resultPayload = {
       donationUuid: donationRecord.donation_uuid,
       donationId: donationRecord.id,
+      paymentTransactionId: paymentTxnRecord.id,
       sessionId: targetSessionId,
       creatorId: targetCreatorId,
       amount: parsedAmount,
@@ -414,8 +496,14 @@ const processViewerDonationService = async (data, authenticatedUser = null) => {
       queueMessage: `Aap ${queuePosition} number pe hain queue mein.`,
       paidAt: donationRecord.paid_at,
     };
+
+    if (deferSideEffects) {
+      return { ...resultPayload, _dispatchPostCommitSideEffects: dispatchPostCommitSideEffects };
+    }
+
+    return resultPayload;
   } catch (error) {
-    if (transaction && !transaction.finished) {
+    if (ownsTransaction && transaction && !transaction.finished) {
       await transaction.rollback();
     }
     throw error;
@@ -423,41 +511,124 @@ const processViewerDonationService = async (data, authenticatedUser = null) => {
 };
 
 /**
- * Handle Payment Webhook Endpoint with Idempotency Safety
+ * Handle Payment Webhook Endpoint with Cryptographic Signature Verification & Idempotency Safety
  */
-const handlePaymentWebhookService = async (body, headers = {}) => {
-  const { event, data, payload: bodyPayload, status } = body;
-  const payload = data || bodyPayload || body;
+const handlePaymentWebhookService = async (body, headers = {}, rawBody = null) => {
+  const { verifyRazorpayWebhookSignature } = require("../../services/razorpayPgService");
+  const { event, data, payload: bodyPayload, status } = body || {};
 
-  const gatewayPaymentId = payload.paymentId || payload.gateway_payment_id || payload.payment_id || payload.id;
-  const gatewayOrderId = payload.orderId || payload.gateway_order_id || payload.order_id;
-  const parsedAmount = parseFloat(payload.amount || 0);
+  // Standard Razorpay Webhook format: payload.payment.entity + payload.order.entity
+  const rzpPaymentEntity = bodyPayload?.payment?.entity || null;
+  const rzpOrderEntity = bodyPayload?.order?.entity || null;
+  const payload = data || rzpPaymentEntity || bodyPayload || body || {};
+
+  const gatewayPaymentId =
+    rzpPaymentEntity?.id ||
+    payload.paymentId ||
+    payload.gateway_payment_id ||
+    payload.payment_id ||
+    payload.id;
+  const gatewayOrderId =
+    rzpPaymentEntity?.order_id ||
+    rzpOrderEntity?.id ||
+    payload.orderId ||
+    payload.gateway_order_id ||
+    payload.order_id;
+  const parsedAmount = rzpPaymentEntity?.amount
+    ? parseFloat(rzpPaymentEntity.amount) / 100
+    : parseFloat(payload.amount || 0);
 
   // Webhook Signature Verification (Razorpay / Custom HMAC)
-  const webhookSecret = process.env.PAYMENT_GATEWAY_SECRET || process.env.RAZORPAY_WEBHOOK_SECRET;
-  const signatureHeader = headers["x-razorpay-signature"] || headers["x-webhook-signature"];
+  const webhookSecret =
+    process.env.RAZORPAY_WEBHOOK_SECRET || process.env.PAYMENT_GATEWAY_SECRET || "";
+  const signatureHeader =
+    headers["x-razorpay-signature"] || headers["x-webhook-signature"] || "";
 
   if (webhookSecret && signatureHeader) {
-    const rawBody = JSON.stringify(body);
-    const expectedSignature = crypto.createHmac("sha256", webhookSecret).update(rawBody).digest("hex");
-    if (signatureHeader !== expectedSignature) {
+    const rawPayload = rawBody || JSON.stringify(body || {});
+    const { verified } = verifyRazorpayWebhookSignature({
+      rawBody: rawPayload,
+      signature: signatureHeader,
+      secret: webhookSecret,
+    });
+    if (!verified) {
+      await PaymentWebhook.create({
+        gateway: payload.gateway || "Razorpay",
+        event_type: event || "unknown",
+        gateway_event_id: gatewayPaymentId || gatewayOrderId || null,
+        payload: body || {},
+        signature: signatureHeader,
+        processing_status: "failed",
+        error_message: "Invalid payment webhook signature.",
+      }).catch(() => {});
       const err = new Error("Invalid payment webhook signature.");
       err.statusCode = 401;
       throw err;
     }
   }
 
-  // Idempotency Check: Don't process already-credited payments
+  // Record incoming webhook audit entry
+  const webhookRec = await PaymentWebhook.create({
+    gateway: payload.gateway || "Razorpay",
+    event_type: event || status || "unknown",
+    gateway_event_id: gatewayPaymentId || gatewayOrderId || null,
+    payload: body || {},
+    signature: signatureHeader || null,
+    processing_status: "pending",
+  }).catch(() => null);
+
+  // 1. Unified PaymentAttempt Webhook Resolution (authoritative server-side verification)
+  const isSuccessEvent =
+    event === "payment.captured" ||
+    event === "order.paid" ||
+    event === "payment.completed" ||
+    event === "donation.success" ||
+    status === "success";
+
+  if (isSuccessEvent && gatewayOrderId) {
+    const { PaymentAttempt } = require("../../models");
+    const attempt = await PaymentAttempt.findOne({
+      where: { razorpay_order_id: gatewayOrderId },
+    }).catch(() => null);
+
+    if (attempt) {
+      const { verifyPaymentAttemptService } = require("../../services/paymentFailoverService");
+      const verifyResult = await verifyPaymentAttemptService({
+        gateway: "Razorpay",
+        orderId: gatewayOrderId,
+        idempotencyKey: attempt.idempotency_key,
+        razorpay_order_id: gatewayOrderId,
+        razorpay_payment_id: gatewayPaymentId,
+        isWebhookTrusted: true,
+        paymentMethod: rzpPaymentEntity?.method || payload.paymentMethod || "UPI",
+      });
+      if (webhookRec) {
+        await webhookRec.update({ processing_status: "processed", processed_at: new Date() }).catch(() => {});
+      }
+      return {
+        status: "success",
+        message: verifyResult.alreadyProcessed
+          ? "Webhook already processed (Idempotent call)"
+          : "Webhook verified and processed",
+        data: verifyResult,
+      };
+    }
+  }
+
+  // 2. Legacy Idempotency Check: Don't process already-credited payments
   if (gatewayPaymentId) {
     const existingTxn = await PaymentTransaction.findOne({
       where: { gateway_payment_id: gatewayPaymentId },
     });
     if (existingTxn) {
+      if (webhookRec) {
+        await webhookRec.update({ processing_status: "ignored", processed_at: new Date() }).catch(() => {});
+      }
       return { status: "success", message: "Webhook already processed (Idempotent call)" };
     }
   }
 
-  if ((event === "payment.completed" || event === "donation.success" || status === "success") && parsedAmount > 0) {
+  if (isSuccessEvent && parsedAmount > 0) {
     const targetCreatorId = payload.creatorId || payload.creator_id || 1;
     const targetSessionId = payload.sessionId || payload.session_id || 1;
 
@@ -607,16 +778,26 @@ const handlePaymentWebhookService = async (body, headers = {}) => {
           }
         })();
       }
+      if (webhookRec) {
+        await webhookRec.update({ processing_status: "processed", processed_at: new Date() }).catch(() => {});
+      }
     } catch (err) {
       if (transaction && !transaction.finished) await transaction.rollback();
+      if (webhookRec) {
+        await webhookRec.update({ processing_status: "failed", error_message: err.message }).catch(() => {});
+      }
       throw err;
     }
+  } else if (webhookRec) {
+    await webhookRec.update({ processing_status: "ignored", processed_at: new Date() }).catch(() => {});
   }
 
   return { status: "success", message: "Webhook received & processed successfully" };
 };
 
 module.exports = {
+  validateAndResolveDonationSession,
+  formatDonationSuccessResult,
   processViewerDonationService,
   handlePaymentWebhookService,
 };

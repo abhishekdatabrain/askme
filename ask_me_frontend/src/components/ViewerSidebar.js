@@ -325,7 +325,7 @@ function ViewerSidebarContent({ theme: propTheme, onToggleTheme, activeTab: curr
               <Logo size="md" />
               <div>
                 <span className={`font-heading font-black text-lg block leading-none ${theme === 'light' ? 'text-[#0F172A]' : 'text-white'}`}>
-                  AskMe <span className="text-[#EB1000]">VIEWER</span>
+                  Ask-Me <span className="text-[#EB1000]">.Live</span>
                 </span>
               </div>
             </Link>

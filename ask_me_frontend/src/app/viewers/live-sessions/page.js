@@ -369,7 +369,7 @@ function LiveSessionsContent() {
                 key={cat}
                 onClick={() => setSelectedCategory(cat)}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 transition ${selectedCategory === cat
-                  ? 'bg-white text-black font-extrabold border-2 border-[#EB1000] shadow-[0_0_15px_rgba(235,16,0,0.4)]'
+                  ? 'bg-[#EB1000] text-white font-black border border-[#EB1000] shadow-md shadow-[#EB1000]/20'
                   : theme === 'light'
                     ? 'bg-white text-[#495057] border border-[#DEE2E6] hover:bg-[#F1F3F5]'
                     : 'bg-[#13131A] text-[#8B8B96] border border-[#1C1C26] hover:text-white'

@@ -97,6 +97,52 @@ class KycRepository {
   async countPending() {
     return await KycVerification.count({ where: { status: 'pending' } });
   }
+
+  async findAndCountNotSubmittedCreators({ limit = 10, offset = 0, search = '' }) {
+    const where = {
+      is_deleted: false,
+      [Op.and]: [
+        {
+          [Op.or]: [
+            { '$kyc.id$': null },
+            { '$kyc.status$': 'not_submitted' },
+          ],
+        },
+        {
+          [Op.or]: [
+            { '$profile.kyc_status$': 'not_submitted' },
+            { '$profile.id$': null },
+          ],
+        },
+      ],
+    };
+
+    if (search && search.trim()) {
+      const q = `%${search.trim()}%`;
+      where[Op.and].push({
+        [Op.or]: [
+          { full_name: { [Op.iLike]: q } },
+          { email: { [Op.iLike]: q } },
+          { username: { [Op.iLike]: q } },
+          { mobile: { [Op.iLike]: q } },
+        ],
+      });
+    }
+
+    return await Creator.findAndCountAll({
+      where,
+      limit,
+      offset,
+      subQuery: false,
+      order: [['id', 'DESC']],
+      attributes: ['id', 'full_name', 'email', 'mobile', 'username', 'country', 'profile_image', 'status', 'createdAt'],
+      include: [
+        { model: CreatorProfile, as: 'profile', required: false },
+        { model: KycVerification, as: 'kyc', required: false, attributes: ['id', 'status'] },
+      ],
+      distinct: true,
+    });
+  }
 }
 
 module.exports = new KycRepository();

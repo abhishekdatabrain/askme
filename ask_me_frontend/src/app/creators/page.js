@@ -355,7 +355,7 @@ export default function AllCreatorsPage() {
                   type="button"
                   onClick={() => setSelectedCategory(cat)}
                   className={`px-4 py-2 rounded-full text-xs font-bold shrink-0 transition-all cursor-pointer ${isActive
-                    ? 'bg-white text-black shadow-lg scale-105'
+                    ? 'bg-[#EB1000] text-white font-black border border-[#EB1000] shadow-md shadow-[#EB1000]/20'
                     : 'bg-[#0D0D14] border border-[#222234] text-[#8E8E9F] hover:text-white hover:border-[#383850]'
                     }`}
                 >

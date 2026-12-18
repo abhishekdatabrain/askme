@@ -32,6 +32,8 @@ export const API_ENDPOINTS = {
     RECOVER_ACCOUNT: `${API_BASE_URL}/creators/recover-account`,
     LIVE_SESSIONS: `${API_BASE_URL}/creators/live-sessions`,
     PAY_SESSION: `${API_BASE_URL}/creators/pay/session`,
+    PAY_INIT: `${API_BASE_URL}/creators/pay/init`,
+    PAY_VERIFY: `${API_BASE_URL}/creators/pay/verify`,
     PAY_PROCESS: `${API_BASE_URL}/creators/pay/process`,
     CASHFREE_ORDER: `${API_BASE_URL}/creators/pay/cashfree/order`,
     CASHFREE_VERIFY: `${API_BASE_URL}/creators/pay/cashfree/verify`,

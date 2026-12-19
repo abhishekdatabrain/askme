@@ -112,17 +112,17 @@ router.get('/live-sessions/:sessionId/messages', getSessionMessages);
 router.post('/verify-upi', verifyCreatorUpi);
 
 /**
- * Cashfree KYC Instant Verification Routes
+ * Cashfree KYC Instant Verification Routes (PAN/Aadhaar/Cashfree-DigiLocker commented out in favor of direct MeriPehchaan DigiLocker OAuth)
  */
-router.post('/kyc/verify-pan', verifyPanController);
-router.post('/kyc/verify-aadhaar/send-otp', sendAadhaarOtpController);
-router.post('/kyc/verify-aadhaar/verify-otp', verifyAadhaarOtpController);
-router.post('/kyc/verify-aadhaar', verifyAadhaarController);
-router.post('/kyc/digilocker/init', initDigiLockerSessionController);
-router.post('/kyc/digilocker/verify', verifyDigiLockerSessionController);
-router.post('/kyc/digilocker/send-otp', sendDigiLockerAadhaarOtpController);
-router.post('/kyc/digilocker/verify-otp', verifyDigiLockerAadhaarOtpController);
-router.post('/kyc/pan-to-gstin', panToGstinLookupController);
+// router.post('/kyc/verify-pan', verifyPanController);
+// router.post('/kyc/verify-aadhaar/send-otp', sendAadhaarOtpController);
+// router.post('/kyc/verify-aadhaar/verify-otp', verifyAadhaarOtpController);
+// router.post('/kyc/verify-aadhaar', verifyAadhaarController);
+// router.post('/kyc/digilocker/init', initDigiLockerSessionController);
+// router.post('/kyc/digilocker/verify', verifyDigiLockerSessionController);
+// router.post('/kyc/digilocker/send-otp', sendDigiLockerAadhaarOtpController);
+// router.post('/kyc/digilocker/verify-otp', verifyDigiLockerAadhaarOtpController);
+// router.post('/kyc/pan-to-gstin', panToGstinLookupController);
 router.post('/kyc/match-identity', matchIdentityController);
 router.post('/kyc/verify-bank', verifyBankController);
 

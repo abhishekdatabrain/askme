@@ -5,8 +5,9 @@ const KycDocument = models.KycDocument;
 const CreatorBankAccount = models.CreatorBankAccount;
 const CreatorProfile = models.CreatorProfile;
 const CreatorSocialLink = models.CreatorSocialLink;
+const DigiLockerVerification = models.DigiLockerVerification;
 const CreatorsModel = models.CreatorsModel || models.Creator;
-const { validateIFSC, validatePAN } = require("../validators/creatorValidator");
+const { validateIFSC } = require("../validators/creatorValidator");
 const { maskBankAccount } = require("../../utils/maskSensitiveData");
 const cashfreeVerification = require("../../services/cashfreeVerificationService");
 
@@ -52,8 +53,28 @@ const submitKycService = async (creatorId, data) => {
     bankVerificationStatus,
   } = data;
 
-  const applicantName = (fullName || aadhaarName || panHolderName || "Creator Applicant").trim();
-  const panNum = (panNumber || "").trim().toUpperCase();
+  const applicantName = (fullName || aadhaarName || "Creator Applicant").trim();
+
+  // Require verified DigiLocker OAuth Aadhaar verification before final KYC submission
+  const verifiedDigiTx = DigiLockerVerification
+    ? await DigiLockerVerification.findOne({
+        where: { creator_id: creatorId, status: "verified" },
+        order: [
+          ["verified_at", "DESC"],
+          ["id", "DESC"],
+        ],
+      })
+    : null;
+
+  if (!verifiedDigiTx) {
+    const err = new Error("Please complete Aadhaar verification via DigiLocker before submitting KYC.");
+    err.statusCode = 400;
+    err.code = "AADHAAR_VERIFICATION_REQUIRED";
+    throw err;
+  }
+
+  const digiAttrs = verifiedDigiTx.verified_attributes || {};
+  const panNum = "";
 
   if (ifscCode && !validateIFSC(ifscCode)) {
     const err = new Error("Invalid IFSC Code format. IFSC must be 11 characters starting with 4 letters, 5th character 0, followed by 6 alphanumeric characters.");
@@ -62,26 +83,82 @@ const submitKycService = async (creatorId, data) => {
   }
 
   let safeDob = null;
-  const inputDob = dateOfBirth || aadhaarDob;
+  const inputDob = digiAttrs.dob || aadhaarDob || dateOfBirth;
   if (inputDob && inputDob !== "Invalid date" && inputDob !== "null" && inputDob !== "undefined") {
-    const parsed = new Date(inputDob);
-    if (!isNaN(parsed.getTime())) {
+    const rawDob = String(inputDob).trim();
+    const compactDmy = rawDob.match(/^(\d{2})(\d{2})(\d{4})$/);
+    const dmy = rawDob.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
+    let parsed = null;
+    if (compactDmy) {
+      const dd = Number(compactDmy[1]);
+      const mm = Number(compactDmy[2]);
+      const yyyy = Number(compactDmy[3]);
+      const check = new Date(Date.UTC(yyyy, mm - 1, dd));
+      if (check.getUTCFullYear() === yyyy && check.getUTCMonth() === mm - 1 && check.getUTCDate() === dd) {
+        parsed = check;
+      }
+    } else if (dmy) {
+      const dd = Number(dmy[1]);
+      const mm = Number(dmy[2]);
+      const yyyy = Number(dmy[3]);
+      const check = new Date(Date.UTC(yyyy, mm - 1, dd));
+      if (check.getUTCFullYear() === yyyy && check.getUTCMonth() === mm - 1 && check.getUTCDate() === dd) {
+        parsed = check;
+      }
+    } else {
+      const tmp = new Date(rawDob);
+      if (!isNaN(tmp.getTime())) parsed = tmp;
+    }
+
+    if (parsed && !isNaN(parsed.getTime())) {
       safeDob = parsed.toISOString().split("T")[0];
+      const today = new Date();
+      let age = today.getUTCFullYear() - parsed.getUTCFullYear();
+      const m = today.getUTCMonth() - parsed.getUTCMonth();
+      if (m < 0 || (m === 0 && today.getUTCDate() < parsed.getUTCDate())) {
+        age -= 1;
+      }
+      if (age < 18) {
+        const err = new Error(
+          `Age Restriction: Verified DigiLocker DOB indicates age ${age} (< 18). Creators must be at least 18 years old.`
+        );
+        err.statusCode = 400;
+        err.code = "UNDERAGE_CREATOR";
+        throw err;
+      }
     }
   }
 
-  // --- Backend Identity Matching Rules ---
-  const panTargetName = panHolderName || applicantName;
-  const aadhaarTargetName = aadhaarName || applicantName;
+  // --- Backend Identity Matching Rules (DigiLocker Aadhaar Only, PAN Removed) ---
+  const aadhaarTargetName = (digiAttrs.name || aadhaarName || applicantName).trim();
 
-  const identityMatch = cashfreeVerification.matchIdentity({
-    panName: panTargetName,
-    aadhaarName: aadhaarTargetName,
-    panDob: safeDob,
-    aadhaarDob: aadhaarDob ? String(aadhaarDob).split("T")[0] : null,
+  // Require exact normalized match between registered Creator name and DigiLocker Aadhaar verified name
+  const normalizeExactName = (val) =>
+    String(val || "")
+      .toUpperCase()
+      .replace(/[^A-Z0-9\s]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+  const creatorRec = await CreatorsModel.findByPk(creatorId, {
+    attributes: ["id", "full_name"],
   });
+  const normRegisteredName = normalizeExactName(creatorRec?.full_name);
+  const normAadhaarName = normalizeExactName(aadhaarTargetName);
 
-  const verifiedIdentityName = aadhaarTargetName || panTargetName || applicantName;
+  if (!normRegisteredName || !normAadhaarName || normRegisteredName !== normAadhaarName) {
+    const err = new Error(
+      "Registered Creator name must exactly match the DigiLocker Aadhaar verified name."
+    );
+    err.statusCode = 400;
+    err.code = "NAME_MISMATCH_WITH_AADHAAR";
+    throw err;
+  }
+
+  const panTargetName = aadhaarTargetName;
+  const identityMatch = { isMatch: true, nameScore: 1, status: "matched" };
+
+  const verifiedIdentityName = aadhaarTargetName || applicantName;
   const bankTargetName = accountHolderName || applicantName;
 
   const bankHolderMatch = cashfreeVerification.matchBankHolder({
@@ -89,13 +166,11 @@ const submitKycService = async (creatorId, data) => {
     bankAccountHolderName: bankTargetName,
   });
 
-
   let finalKycStatus = "approved";
   let rejectionReason = null;
 
-
-  const validDocTypes = ["government_id", "pan_card", "aadhaar_card", "passport", "driving_license", "address_proof", "other"];
-  let safeDocType = "pan_card";
+  const validDocTypes = ["government_id", "passport", "driving_license", "address_proof", "other"];
+  let safeDocType = "government_id";
   if (validDocTypes.includes(documentType)) {
     safeDocType = documentType;
   }
@@ -121,13 +196,13 @@ const submitKycService = async (creatorId, data) => {
         city: city || "",
         pincode: pincode || "",
         pan_number: panNum,
-        pan_holder_name: panTargetName,
-        pan_status: panStatus || "verified",
-        pan_reference_id: panReferenceId || "",
-        aadhaar_masked: aadhaarMasked || (documentNumber ? `XXXXXXXX${String(documentNumber).slice(-4)}` : ""),
+        pan_holder_name: "",
+        pan_status: "not_applicable",
+        pan_reference_id: "",
+        aadhaar_masked: digiAttrs.maskedAadhaar || aadhaarMasked || "",
         aadhaar_name: aadhaarTargetName,
-        aadhaar_dob: aadhaarDob || safeDob || "",
-        aadhaar_reference_id: aadhaarReferenceId || "",
+        aadhaar_dob: digiAttrs.dob || aadhaarDob || safeDob || "",
+        aadhaar_reference_id: verifiedDigiTx.transaction_uuid || aadhaarReferenceId || "",
         identity_match_status: identityMatch.isMatch ? "matched" : "mismatch",
         status: finalKycStatus,
         rejection_reason: rejectionReason,
@@ -146,13 +221,13 @@ const submitKycService = async (creatorId, data) => {
         city: city || kycRecord.city,
         pincode: pincode || kycRecord.pincode,
         pan_number: panNum,
-        pan_holder_name: panTargetName,
-        pan_status: panStatus || kycRecord.pan_status || "verified",
-        pan_reference_id: panReferenceId || kycRecord.pan_reference_id || "",
-        aadhaar_masked: aadhaarMasked || kycRecord.aadhaar_masked || "",
+        pan_holder_name: "",
+        pan_status: "not_applicable",
+        pan_reference_id: "",
+        aadhaar_masked: digiAttrs.maskedAadhaar || aadhaarMasked || kycRecord.aadhaar_masked || "",
         aadhaar_name: aadhaarTargetName,
-        aadhaar_dob: aadhaarDob || safeDob || kycRecord.aadhaar_dob || "",
-        aadhaar_reference_id: aadhaarReferenceId || kycRecord.aadhaar_reference_id || "",
+        aadhaar_dob: digiAttrs.dob || aadhaarDob || safeDob || kycRecord.aadhaar_dob || "",
+        aadhaar_reference_id: verifiedDigiTx.transaction_uuid || aadhaarReferenceId || kycRecord.aadhaar_reference_id || "",
         identity_match_status: identityMatch.isMatch ? "matched" : "mismatch",
         status: finalKycStatus,
         rejection_reason: rejectionReason,
@@ -165,7 +240,7 @@ const submitKycService = async (creatorId, data) => {
       {
         kyc_id: kycRecord.id,
         document_type: safeDocType,
-        document_number: panNum || documentNumber,
+        document_number: digiAttrs.maskedAadhaar || verifiedDigiTx.transaction_uuid || documentNumber || "DIGILOCKER_VERIFIED",
         file_url: docFileUrl,
         verification_status: finalKycStatus === "manual_review" ? "pending" : "approved",
       },

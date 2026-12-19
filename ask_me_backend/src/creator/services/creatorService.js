@@ -1202,7 +1202,7 @@ const sendSmsOtpCreatorService = async (data) => {
  * Verify WhatsApp OTP and Login / Register Creator
  */
 const verifyWhatsAppOtpCreatorService = async (data) => {
-  const { mobile, phone, otp, type, isRegister, trialSessionId, clientIp } = data || {};
+  const { mobile, phone, otp, type, isRegister, creatorId, trialSessionId, clientIp } = data || {};
   const rawPhone = mobile || phone;
   const cleanPhone = String(rawPhone || "").replace(/[^0-9]/g, "");
 
@@ -1323,8 +1323,60 @@ const verifyWhatsAppOtpCreatorService = async (data) => {
   const isRegistrationFlow = type === 'register' || isRegister === true || type !== 'login';
 
   if (isRegistrationFlow) {
+    if (!creatorId) {
+      return {
+        message: "Mobile number verified via WhatsApp!",
+      };
+    }
+
+    const fullPhone = `91${tenDigit}`;
+    const existingCreator = await CreatorsModel.findByPk(creatorId);
+    if (!existingCreator) {
+      const err = new Error("Creator account not found.");
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const duplicateCreator = await CreatorsModel.findOne({
+      where: {
+        id: { [Op.ne]: existingCreator.id },
+        [Op.or]: [
+          { mobile: fullPhone },
+          { mobile: tenDigit },
+          { mobile: `+91${tenDigit}` },
+        ],
+      },
+    });
+    if (duplicateCreator) {
+      const err = new Error("This mobile number is already registered with another creator account.");
+      err.statusCode = 400;
+      throw err;
+    }
+
+    await existingCreator.update({
+      mobile: fullPhone,
+      mobile_verified_at: new Date(),
+    });
+
+    const token = generateToken(existingCreator.id, "creator");
+    const profile = await CreatorProfile.findOne({ where: { creator_id: existingCreator.id } });
+
     return {
-      message: "Mobile number verified via WhatsApp!",
+      message: "Mobile number verified and saved successfully!",
+      token,
+      creator: {
+        id: existingCreator.id,
+        role: existingCreator.role || "creator",
+        fullName: existingCreator.full_name,
+        full_name: existingCreator.full_name,
+        username: existingCreator.username,
+        cleanUsername: existingCreator.username,
+        email: existingCreator.email,
+        mobile: existingCreator.mobile,
+        mobile_verified_at: existingCreator.mobile_verified_at,
+        kycStatus: profile?.kyc_status || "not_submitted",
+        status: existingCreator.status,
+      },
     };
   }
 

@@ -96,8 +96,10 @@ app.get('/api/public/creator-testimonials', getPublicTestimonials);
 const contactRoutes = require('./routes/contactRoutes');
 const ticketRoutes = require('./routes/ticketRoutes');
 const policyRoutes = require('./routes/policyRoutes');
+const digilockerKycRoutes = require('./routes/creator/digilockerKycRoutes');
 
 // API Routes
+app.use('/api/v1/creator/kyc/digilocker', digilockerKycRoutes);
 app.use('/api/public/policies', policyRoutes);
 app.use('/api/policies', policyRoutes);
 app.use('/api/tickets', ticketRoutes);

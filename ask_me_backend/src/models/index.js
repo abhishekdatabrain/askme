@@ -32,6 +32,7 @@ const LegalPolicyVersion = require("./LegalPolicyVersionModel");
 const UserPolicyConsent = require("./UserPolicyConsentModel");
 const CreatorYouTubeConnection = require("./CreatorYouTubeConnectionModel");
 const PaymentAttempt = require("./PaymentAttemptModel");
+const DigiLockerVerification = require("./DigiLockerVerificationModel");
 
 // Creator & Support Tickets
 Creator.hasMany(SupportTicket, { foreignKey: "creator_id", as: "supportTickets" });
@@ -165,6 +166,10 @@ PaymentAttempt.belongsTo(Donation, { foreignKey: "donation_id", as: "donation" }
 DonationSession.hasMany(PaymentAttempt, { foreignKey: "session_id", as: "paymentAttempts" });
 PaymentAttempt.belongsTo(DonationSession, { foreignKey: "session_id", as: "session" });
 
+// Creator & DigiLocker OAuth Verifications
+Creator.hasMany(DigiLockerVerification, { foreignKey: "creator_id", as: "digilockerVerifications" });
+DigiLockerVerification.belongsTo(Creator, { foreignKey: "creator_id", as: "creator" });
+
 module.exports = {
   Admin,
   AdminRefreshToken,
@@ -201,4 +206,5 @@ module.exports = {
   UserPolicyConsent,
   CreatorYouTubeConnection,
   PaymentAttempt,
+  DigiLockerVerification,
 };

@@ -142,9 +142,7 @@ export default function CreatorKycPage() {
         state: '',
         city: '',
         pincode: '',
-        documentType: 'pan_card',
-        panNumber: '',
-        aadhaarNumber: '',
+        documentType: 'aadhaar_card',
         documentNumber: '',
         documentPreview: '',
 
@@ -212,79 +210,91 @@ export default function CreatorKycPage() {
     };
 
     // ==========================================
-    // CASHFREE VERIFICATION STATES & HANDLERS
     // ==========================================
-    // 1. PAN State
-    const [isVerifyingPan, setIsVerifyingPan] = useState(false);
-    const [panVerificationData, setPanVerificationData] = useState(null);
-
-    // 2. Aadhaar & DigiLocker State
-    const [isSendingAadhaarOtp, setIsSendingAadhaarOtp] = useState(false);
-    const [isVerifyingAadhaarOtp, setIsVerifyingAadhaarOtp] = useState(false);
-    const [aadhaarOtpSent, setAadhaarOtpSent] = useState(false);
-    const [aadhaarRefId, setAadhaarRefId] = useState('');
-    const [aadhaarOtp, setAadhaarOtp] = useState('');
+    // DIGILOCKER OAUTH 2.0 AADHAAR & BANK VERIFICATION STATES
+    // ==========================================
+    // Commented out Cashfree PAN / manual Aadhaar OTP states
+    // const [isVerifyingPan, setIsVerifyingPan] = useState(false);
+    // const [panVerificationData, setPanVerificationData] = useState(null);
+    // const [isSendingAadhaarOtp, setIsSendingAadhaarOtp] = useState(false);
+    // const [isVerifyingAadhaarOtp, setIsVerifyingAadhaarOtp] = useState(false);
+    // const [aadhaarOtpSent, setAadhaarOtpSent] = useState(false);
+    // const [aadhaarRefId, setAadhaarRefId] = useState('');
+    // const [aadhaarOtp, setAadhaarOtp] = useState('');
     const [aadhaarVerificationData, setAadhaarVerificationData] = useState(null);
 
-    // DigiLocker State
+    // DigiLocker OAuth 2.0 State
     const [isInitiatingDigiLocker, setIsInitiatingDigiLocker] = useState(false);
     const [isVerifyingDigiLocker, setIsVerifyingDigiLocker] = useState(false);
-    const [isSendingDigiLockerOtp, setIsSendingDigiLockerOtp] = useState(false);
-    const [isVerifyingDigiLockerOtp, setIsVerifyingDigiLockerOtp] = useState(false);
-    const [digiLockerOtpSent, setDigiLockerOtpSent] = useState(false);
-    const [digiLockerRefId, setDigiLockerRefId] = useState('');
-    const [digiLockerOtp, setDigiLockerOtp] = useState('');
-    const [digiLockerPin, setDigiLockerPin] = useState('');
-    const [showDigiLockerOtpBox, setShowDigiLockerOtpBox] = useState(false);
-    const [showDigiConsentModal, setShowDigiConsentModal] = useState(false);
-    const [digiConsentAgreed, setDigiConsentAgreed] = useState(true);
-    const [digiCardStep, setDigiCardStep] = useState(2); // 2: PAN, 3: DigiLocker Aadhaar, 4: DigiLocker Consent, 5: Verification Success
+    const [digiLockerStatus, setDigiLockerStatus] = useState('not_started'); // 'not_started' | 'initiated' | 'pending' | 'verified' | 'failed' | 'cancelled' | 'expired'
+    const [digiLockerError, setDigiLockerError] = useState('');
+    const [digiLockerTxUuid, setDigiLockerTxUuid] = useState(null);
+    const [digiConsentAgreed, setDigiConsentAgreed] = useState(false);
 
-    // PAN to GSTIN State
-    const [isFetchingGstin, setIsFetchingGstin] = useState(false);
-    const [gstinData, setGstinData] = useState(null);
-
-    // 3. PAN + Aadhaar Identity Match State
-    const [isCheckingIdentityMatch, setIsCheckingIdentityMatch] = useState(false);
-    const [identityMatchData, setIdentityMatchData] = useState(null);
-
-    // 4. Bank Account Verification State (Penny Drop)
+    // Bank Account Verification State (Penny Drop)
     const [isVerifyingBank, setIsVerifyingBank] = useState(false);
     const [bankVerificationData, setBankVerificationData] = useState(null);
 
-    // 5. EULA & Legal Agreement State
+    // EULA & Legal Agreement State
     const [showEulaModal, setShowEulaModal] = useState(false);
     const [agreeEula, setAgreeEula] = useState(false);
 
-    // Age calculation helper (18+ check)
+    // Age calculation helper (18+ check) supporting YYYY-MM-DD and DD-MM-YYYY
+    const parseDobToIso = (dobString) => {
+        if (!dobString) return '';
+        const raw = String(dobString).trim();
+        let year;
+        let month;
+        let day;
+
+        const compactDmy = raw.match(/^(\d{2})(\d{2})(\d{4})$/);
+        const dmy = raw.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
+        const ymd = raw.match(/^(\d{4})[-/](\d{2})[-/](\d{2})/);
+
+        if (compactDmy) {
+            day = Number(compactDmy[1]);
+            month = Number(compactDmy[2]);
+            year = Number(compactDmy[3]);
+        } else if (dmy) {
+            day = Number(dmy[1]);
+            month = Number(dmy[2]);
+            year = Number(dmy[3]);
+        } else if (ymd) {
+            year = Number(ymd[1]);
+            month = Number(ymd[2]);
+            day = Number(ymd[3]);
+        } else {
+            const parsed = new Date(raw);
+            if (isNaN(parsed.getTime())) return '';
+            year = parsed.getUTCFullYear();
+            month = parsed.getUTCMonth() + 1;
+            day = parsed.getUTCDate();
+        }
+
+        if (month < 1 || month > 12 || day < 1 || day > 31 || year < 1900) return '';
+        const check = new Date(Date.UTC(year, month - 1, day));
+        if (
+            check.getUTCFullYear() !== year ||
+            check.getUTCMonth() !== month - 1 ||
+            check.getUTCDate() !== day
+        ) {
+            return '';
+        }
+
+        return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    };
+
     const calculateAge = (dobString) => {
-        if (!dobString) return null;
-        const dob = new Date(dobString);
-        if (isNaN(dob.getTime())) return null;
+        const iso = parseDobToIso(dobString);
+        if (!iso) return null;
+        const [year, month, day] = iso.split('-').map(Number);
         const today = new Date();
-        let age = today.getFullYear() - dob.getFullYear();
-        const m = today.getMonth() - dob.getMonth();
-        if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) {
+        let age = today.getUTCFullYear() - year;
+        const m = today.getUTCMonth() + 1 - month;
+        if (m < 0 || (m === 0 && today.getUTCDate() < day)) {
             age--;
         }
         return age;
-    };
-
-    const sanitizePanNumber = (input) => {
-        if (!input) return '';
-        let cleaned = String(input).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
-        if (cleaned.length === 10) {
-            let chars = cleaned.split('');
-            for (let i = 0; i < 5; i++) {
-                if (chars[i] === '0') chars[i] = 'O';
-            }
-            for (let i = 5; i < 9; i++) {
-                if (chars[i] === 'O') chars[i] = '0';
-            }
-            if (chars[9] === '0') chars[9] = 'O';
-            cleaned = chars.join('');
-        }
-        return cleaned;
     };
 
     const sanitizeIfscCode = (input) => {
@@ -298,406 +308,233 @@ export default function CreatorKycPage() {
         return cleaned;
     };
 
-    // --- DigiLocker Handlers ---
+    // --- Step 1 Draft Persistence Across DigiLocker OAuth Browser Redirect ---
+    const saveKycDraft = (uid) => {
+        if (typeof window === 'undefined' || !uid) return;
+        try {
+            const draft = {
+                fullName: formData.fullName,
+                mobileCountryCode: formData.mobileCountryCode,
+                mobileNumber: formData.mobileNumber,
+                category: formData.category,
+                categorySelect: formData.categorySelect,
+                customCategory: formData.customCategory,
+                socialLinks: formData.socialLinks,
+                youtubeUrl: formData.youtubeUrl,
+                dateOfBirth: formData.dateOfBirth,
+                address: formData.address,
+                country: formData.country,
+                state: formData.state,
+                city: formData.city,
+                pincode: formData.pincode,
+            };
+            sessionStorage.setItem(`askme_kyc_draft_${uid}`, JSON.stringify(draft));
+        } catch (_) {}
+    };
+
+    // --- DigiLocker OAuth 2.0 Handlers ---
     const handleInitDigiLocker = async () => {
+        if (!digiConsentAgreed) {
+            toast.error('Please accept the Aadhaar consent checkbox to proceed.', 'Consent Required');
+            return;
+        }
+
         try {
             setIsInitiatingDigiLocker(true);
-            const redirectUrl = typeof window !== 'undefined' ? `${window.location.origin}/creators/kyc` : '';
-            const res = await fetch(API_ENDPOINTS.CREATORS.DIGILOCKER_INIT, {
+            setDigiLockerError('');
+            setErrorMsg('');
+
+            const activeToken = token || getCreatorToken();
+            const res = await fetch(API_ENDPOINTS.CREATORS.DIGILOCKER_V1_INITIATE, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                    ...(activeToken ? { Authorization: `Bearer ${activeToken}` } : {}),
                 },
                 body: JSON.stringify({
-                    redirectUrl,
-                    verificationId: `CF-DIGI-${Date.now()}`,
+                    consentAccepted: true,
                 }),
             });
-            const data = await res.json();
-            if (res.ok && data.status === 'success' && data.data?.redirectUrl) {
-                toast.info('Redirecting to DigiLocker for Aadhaar Verification...', 'DigiLocker Initiated');
-                setTimeout(() => {
-                    window.location.href = data.data.redirectUrl;
-                }, 400);
+
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.status === 'success' && data.data?.authorizationUrl) {
+                if (creatorUser?.id) {
+                    saveKycDraft(creatorUser.id);
+                }
+                setDigiLockerStatus('pending');
+                setDigiLockerTxUuid(data.data.transactionUuid || null);
+                toast.info('Redirecting to DigiLocker / MeriPehchaan...', 'DigiLocker Initiated');
+                window.location.href = data.data.authorizationUrl;
             } else {
-                toast.error(data.message || 'Failed to initialize DigiLocker session.', 'DigiLocker Error');
+                const msg = data.message || 'Failed to initiate DigiLocker authorization.';
+                setDigiLockerStatus('failed');
+                setDigiLockerError(msg);
+                toast.error(msg, 'DigiLocker Error');
             }
         } catch (err) {
-            toast.error(err.message || 'Failed to connect to DigiLocker.', 'DigiLocker Error');
+            const msg = err.message || 'Unable to connect to DigiLocker service.';
+            setDigiLockerStatus('failed');
+            setDigiLockerError(msg);
+            toast.error(msg, 'DigiLocker Error');
         } finally {
             setIsInitiatingDigiLocker(false);
         }
     };
 
-    const handleVerifyDigiLockerCallback = async (verificationId) => {
+    const fetchDigiLockerOAuthStatus = async (authToken, txParam = null, { showFeedback = false, fallbackResult = null } = {}) => {
+        if (!authToken) return;
         try {
             setIsVerifyingDigiLocker(true);
-            toast.info('Verifying Aadhaar document via DigiLocker...', 'DigiLocker Verification');
-
-            const res = await fetch(API_ENDPOINTS.CREATORS.DIGILOCKER_VERIFY, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                },
-                body: JSON.stringify({
-                    verificationId,
-                    name: formData.fullName,
-                }),
+            const query = txParam ? `?tx=${encodeURIComponent(txParam)}` : '';
+            const res = await fetch(`${API_ENDPOINTS.CREATORS.DIGILOCKER_V1_STATUS}${query}`, {
+                headers: { Authorization: `Bearer ${authToken}` },
             });
+            const payload = await res.json().catch(() => ({}));
 
-            const data = await res.json();
-            if (res.ok && data.status === 'success' && data.data?.verified) {
-                const digiData = data.data;
-                const aadhaarName = digiData.registeredName || formData.fullName;
+            if (!res.ok || payload.status !== 'success' || !payload.data) {
+                const errMessage = payload.message || 'Unable to verify DigiLocker Aadhaar status.';
+                setDigiLockerStatus('failed');
+                setDigiLockerError(errMessage);
+                setAadhaarVerificationData(null);
+                if (showFeedback) {
+                    toast.error(errMessage, 'DigiLocker Verification Failed');
+                }
+                return;
+            }
 
-                // 18+ Age Restriction Check from DigiLocker DOB
-                if (digiData.dob) {
-                    const age = calculateAge(digiData.dob);
-                    if (age !== null && age < 18) {
-                        toast.error(`Age Restriction Error: Verified DigiLocker DOB indicates age ${age} (< 18). You must be 18+ to complete KYC.`, 'Underage Error');
+            const statusData = payload.data;
+            const currentStatus = String(statusData.status || 'not_started').toLowerCase();
+            setDigiLockerTxUuid(statusData.transactionUuid || txParam || null);
+
+            if (statusData.verified && currentStatus === 'verified') {
+                const attrs = statusData.attributes || {};
+                const verifiedName = attrs.name || formData.fullName;
+
+                if (attrs.dob || statusData.ageCheck) {
+                    const backendAge = statusData.ageCheck?.age;
+                    const age = typeof backendAge === 'number' ? backendAge : calculateAge(attrs.dob);
+                    if (statusData.ageCheck?.isAdult === false || (age !== null && age < 18)) {
+                        const ageMsg = `Age Restriction Error: Verified DigiLocker DOB indicates age ${age} (< 18). Creators must be 18+.`;
+                        setDigiLockerStatus('failed');
+                        setDigiLockerError(ageMsg);
                         setAadhaarVerificationData(null);
+                        if (showFeedback) toast.error(ageMsg, 'Underage Error');
                         return;
                     }
-                    setFormData(prev => ({
-                        ...prev,
-                        dateOfBirth: digiData.dob,
-                    }));
+                    const isoDob = statusData.ageCheck?.dobIso || parseDobToIso(attrs.dob);
+                    if (isoDob) {
+                        setFormData(prev => ({
+                            ...prev,
+                            dateOfBirth: isoDob,
+                        }));
+                    }
                 }
 
+                const normalizeExactName = (val) =>
+                    String(val || '')
+                        .toUpperCase()
+                        .replace(/[^A-Z0-9\s]/g, ' ')
+                        .replace(/\s+/g, ' ')
+                        .trim();
+
+                const backendNameMatch = statusData.nameMatch || null;
+                const registeredAccountName =
+                    backendNameMatch?.registeredName ||
+                    creatorUser?.full_name ||
+                    creatorUser?.fullName ||
+                    formData.fullName ||
+                    '';
+                const isExactNameMatched = backendNameMatch
+                    ? Boolean(backendNameMatch.isMatch)
+                    : Boolean(
+                        normalizeExactName(registeredAccountName) &&
+                        normalizeExactName(attrs.name) &&
+                        normalizeExactName(registeredAccountName) === normalizeExactName(attrs.name)
+                    );
+                const nameMismatchReason =
+                    backendNameMatch?.reason ||
+                    'Registered Creator name must exactly match the DigiLocker Aadhaar verified name.';
+
+                setDigiLockerStatus('verified');
+                setDigiLockerError(isExactNameMatched ? '' : nameMismatchReason);
                 setAadhaarVerificationData({
-                    ...digiData,
-                    verificationMode: 'DigiLocker',
+                    verified: true,
+                    registeredName: verifiedName,
+                    registeredAccountName,
+                    nameMatched: isExactNameMatched,
+                    nameMismatchReason: isExactNameMatched ? '' : nameMismatchReason,
+                    dob: attrs.dob || null,
+                    gender: attrs.gender || null,
+                    maskedAadhaar: attrs.maskedAadhaar || null,
+                    referenceId: statusData.transactionUuid || null,
+                    verificationMode: 'DigiLocker OAuth',
                 });
-                setDigiCardStep(5);
 
-                toast.success(`Aadhaar Verified via DigiLocker! Name: ${aadhaarName}`, 'DigiLocker Verified');
-
-                // Clear query params from URL
-                if (typeof window !== 'undefined' && window.history) {
-                    window.history.replaceState({}, document.title, window.location.pathname);
+                if (showFeedback) {
+                    if (isExactNameMatched) {
+                        toast.success(`Aadhaar Verified via DigiLocker!${verifiedName ? ` (${verifiedName})` : ''}`, 'DigiLocker Verified');
+                    } else {
+                        toast.error(nameMismatchReason, 'Name Mismatch');
+                    }
+                }
+            } else if (currentStatus === 'pending' || currentStatus === 'initiated') {
+                setDigiLockerStatus('pending');
+                setAadhaarVerificationData(null);
+                setDigiLockerError('');
+                if (showFeedback) {
+                    toast.info('DigiLocker Aadhaar verification is pending confirmation.', 'Verification Pending');
+                }
+            } else if (currentStatus === 'cancelled' || currentStatus === 'failed' || currentStatus === 'expired') {
+                const msg =
+                    statusData.errorMessage ||
+                    (currentStatus === 'cancelled'
+                        ? 'DigiLocker authorization was cancelled.'
+                        : currentStatus === 'expired'
+                            ? 'DigiLocker verification session expired. Please retry.'
+                            : 'DigiLocker Aadhaar verification failed.');
+                setDigiLockerStatus(currentStatus);
+                setDigiLockerError(msg);
+                setAadhaarVerificationData(null);
+                if (showFeedback) {
+                    toast.error(msg, 'Verification Incomplete');
                 }
             } else {
-                toast.error(data.message || 'DigiLocker verification failed.', 'DigiLocker Error');
+                // Backend returned not_started; if callback URL had invalid_state/failed without tx, show clear failure
+                if (fallbackResult && fallbackResult !== 'verified') {
+                    const msg =
+                        fallbackResult === 'invalid_state'
+                            ? 'Invalid or tampered DigiLocker verification state. Please retry verification.'
+                            : fallbackResult === 'expired'
+                                ? 'DigiLocker verification session expired. Please retry.'
+                                : 'DigiLocker verification could not be completed. Please retry.';
+                    setDigiLockerStatus('failed');
+                    setDigiLockerError(msg);
+                    if (showFeedback) toast.error(msg, 'DigiLocker Error');
+                } else {
+                    setDigiLockerStatus('not_started');
+                }
+                setAadhaarVerificationData(null);
             }
         } catch (err) {
-            toast.error(err.message || 'Error processing DigiLocker verification.', 'Verification Error');
+            const msg = err.message || 'Network error while fetching DigiLocker verification status.';
+            setDigiLockerStatus('failed');
+            setDigiLockerError(msg);
+            if (showFeedback) toast.error(msg, 'Verification Error');
         } finally {
             setIsVerifyingDigiLocker(false);
         }
     };
 
-    // --- DigiLocker Aadhaar OTP Handlers ---
-    const handleSendDigiLockerOtp = async () => {
-        const cleanAadhaar = String(formData.aadhaarNumber || '').replace(/\D/g, '');
-        if (!cleanAadhaar || cleanAadhaar.length !== 12) {
-            toast.error('Please enter a valid 12-digit Aadhaar Card Number.', 'Aadhaar Required');
-            return;
-        }
-
-        try {
-            setIsSendingDigiLockerOtp(true);
-            const res = await fetch(API_ENDPOINTS.CREATORS.DIGILOCKER_SEND_OTP, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                },
-                body: JSON.stringify({
-                    aadhaarNumber: cleanAadhaar,
-                }),
-            });
-            const data = await res.json();
-            if (res.ok && data.status === 'success' && data.data?.refId) {
-                setDigiLockerRefId(data.data.refId);
-                setDigiLockerOtpSent(true);
-                setShowDigiLockerOtpBox(true);
-                toast.success('DigiLocker OTP sent successfully to your Aadhaar-linked mobile!', 'DigiLocker OTP Sent');
-            } else {
-                toast.error(data.message || 'Failed to send DigiLocker OTP.', 'DigiLocker Error');
-            }
-        } catch (err) {
-            toast.error(err.message, 'DigiLocker OTP Error');
-        } finally {
-            setIsSendingDigiLockerOtp(false);
-        }
-    };
-
-    const handleVerifyDigiLockerOtp = async () => {
-        if (!digiLockerOtp || digiLockerOtp.trim().length < 4) {
-            toast.error('Please enter the 6-digit OTP received for DigiLocker Aadhaar verification.', 'OTP Required');
-            return;
-        }
-
-        try {
-            setIsVerifyingDigiLockerOtp(true);
-            const res = await fetch(API_ENDPOINTS.CREATORS.DIGILOCKER_VERIFY_OTP, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                },
-                body: JSON.stringify({
-                    otp: digiLockerOtp.trim(),
-                    securityPin: digiLockerPin.trim(),
-                    refId: digiLockerRefId,
-                    aadhaarNumber: formData.aadhaarNumber,
-                    name: formData.fullName,
-                }),
-            });
-            const data = await res.json();
-            if (res.ok && data.status === 'success' && data.data?.verified) {
-                const digiData = data.data;
-                const aadhaarName = digiData.registeredName || formData.fullName;
-
-                // 18+ Age restriction check
-                if (digiData.dob) {
-                    const age = calculateAge(digiData.dob);
-                    if (age !== null && age < 18) {
-                        toast.error(`Age Restriction Error: DigiLocker DOB indicates age ${age} (< 18). You must be 18+ to complete KYC.`, 'Underage Error');
-                        setAadhaarVerificationData(null);
-                        return;
-                    }
-                    setFormData(prev => ({
-                        ...prev,
-                        dateOfBirth: digiData.dob,
-                    }));
-                }
-
-                setAadhaarVerificationData({
-                    ...digiData,
-                    verificationMode: 'DigiLocker OTP',
-                });
-                setDigiCardStep(5);
-
-                setShowDigiLockerOtpBox(false);
-                toast.success(`Aadhaar Verified via DigiLocker OTP! Name: ${aadhaarName}`, 'DigiLocker Verified');
-            } else {
-                setAadhaarVerificationData(null);
-                toast.error(data.message || 'Invalid DigiLocker OTP. Verification failed.', 'Verification Failed');
-            }
-        } catch (err) {
-            toast.error(err.message, 'Verification Error');
-        } finally {
-            setIsVerifyingDigiLockerOtp(false);
-        }
-    };
-
-    // --- PAN to GSTIN Lookup Handler ---
-    const handleFetchGstin = async () => {
-        if (!formData.panNumber || !formData.panNumber.trim()) {
-            toast.error('Please enter a PAN Card Number first.', 'PAN Required');
-            return;
-        }
-
-        const cleanPan = sanitizePanNumber(formData.panNumber);
-        try {
-            setIsFetchingGstin(true);
-            const res = await fetch(API_ENDPOINTS.CREATORS.PAN_TO_GSTIN, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                },
-                body: JSON.stringify({
-                    panNumber: cleanPan,
-                }),
-            });
-            const data = await res.json();
-            if (res.ok && data.status === 'success' && data.data) {
-                setGstinData(data.data);
-                const count = data.data.count || (data.data.gstinList ? data.data.gstinList.length : 0);
-                if (count > 0) {
-                    toast.success(`Found ${count} registered GSTIN(s) for PAN ${cleanPan}!`, 'GSTIN Found');
-                } else {
-                    toast.info(`No GSTIN registered for PAN ${cleanPan}.`, 'GSTIN Lookup');
-                }
-            } else {
-                toast.error(data.message || 'Failed to fetch GSTIN details for this PAN.', 'GSTIN Lookup Error');
-            }
-        } catch (err) {
-            toast.error(err.message, 'GSTIN Lookup Error');
-        } finally {
-            setIsFetchingGstin(false);
-        }
-    };
-
-    // --- STEP 2: PAN Verification Handler (Commented out — PAN verification disabled) ---
-    /*
-    const handleVerifyPan = async () => {
-        if (!formData.panNumber || !formData.panNumber.trim()) {
-            toast.error('Please enter a PAN Card Number first.', 'PAN Required');
-            return;
-        }
-
-        const cleanPan = sanitizePanNumber(formData.panNumber);
-        const panRegex = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/;
-        if (!panRegex.test(cleanPan)) {
-            toast.error('Invalid PAN Card format. Must be 5 letters, 4 numbers, 1 letter (e.g. ABCDE1234F).', 'Invalid Format');
-            return;
-        }
-
-        if (cleanPan !== formData.panNumber) {
-            setFormData(prev => ({ ...prev, panNumber: cleanPan }));
-        }
-
-        try {
-            setIsVerifyingPan(true);
-            const res = await fetch(API_ENDPOINTS.CREATORS.VERIFY_PAN, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                },
-                body: JSON.stringify({
-                    panNumber: cleanPan,
-                    name: formData.fullName,
-                }),
-            });
-            const data = await res.json();
-            if (res.ok && data.status === 'success' && data.data?.verified) {
-                setPanVerificationData(data.data);
-                const registeredName = data.data.registeredName || formData.fullName;
-
-                toast.success(`PAN Card Verified! Holder: ${registeredName}`, 'PAN Verified');
-
-                // If Aadhaar was already verified, trigger identity match
-                if (aadhaarVerificationData?.verified) {
-                    runIdentityMatch(registeredName, aadhaarVerificationData.registeredName);
-                }
-            } else {
-                setPanVerificationData(null);
-                toast.error(data.message || 'PAN Verification failed. PAN holder name must match registered creator name.', 'Verification Failed');
-            }
-        } catch (err) {
-            toast.error(err.message, 'Verification Error');
-        } finally {
-            setIsVerifyingPan(false);
-        }
-    };
+    /* Commented out Cashfree DigiLocker OTP / Aadhaar OTP / PAN Verification handlers
+    const handleVerifyDigiLockerCallback = async (verificationId) => { ... };
+    const handleSendDigiLockerOtp = async () => { ... };
+    const handleVerifyDigiLockerOtp = async () => { ... };
+    const handleFetchGstin = async () => { ... };
+    const handleVerifyPan = async () => { ... };
+    const handleSendAadhaarOtp = async () => { ... };
+    const handleVerifyAadhaarOtp = async () => { ... };
+    const runIdentityMatch = async (panName, aadhaarName) => { ... };
     */
-
-    // --- STEP 2: Aadhaar OKYC Step 1 (Send OTP) ---
-    const handleSendAadhaarOtp = async () => {
-        const cleanAadhaar = String(formData.aadhaarNumber || '').replace(/\D/g, '');
-        if (!cleanAadhaar || cleanAadhaar.length !== 12) {
-            toast.error('Please enter a valid 12-digit Aadhaar Card Number.', 'Aadhaar Required');
-            return;
-        }
-
-        try {
-            setIsSendingAadhaarOtp(true);
-            const res = await fetch(API_ENDPOINTS.CREATORS.VERIFY_AADHAAR_SEND_OTP, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                },
-                body: JSON.stringify({
-                    aadhaarNumber: cleanAadhaar,
-                }),
-            });
-            const data = await res.json();
-            if (res.ok && data.status === 'success' && data.data?.refId) {
-                setAadhaarRefId(data.data.refId);
-                setAadhaarOtpSent(true);
-                toast.success('Aadhaar OTP sent successfully to your registered mobile number!', 'OTP Sent');
-            } else {
-                toast.error(data.message || 'Failed to send Aadhaar OTP.', 'Aadhaar e-KYC Error');
-            }
-        } catch (err) {
-            toast.error(err.message, 'OTP Error');
-        } finally {
-            setIsSendingAadhaarOtp(false);
-        }
-    };
-
-    // --- STEP 2: Aadhaar OKYC Step 2 (Verify OTP) ---
-    const handleVerifyAadhaarOtp = async () => {
-        if (!aadhaarOtp || aadhaarOtp.trim().length < 4) {
-            toast.error('Please enter the OTP received on your Aadhaar-linked mobile.', 'OTP Required');
-            return;
-        }
-
-        try {
-            setIsVerifyingAadhaarOtp(true);
-            const res = await fetch(API_ENDPOINTS.CREATORS.VERIFY_AADHAAR_VERIFY_OTP, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                },
-                body: JSON.stringify({
-                    otp: aadhaarOtp.trim(),
-                    refId: aadhaarRefId,
-                    aadhaarNumber: formData.aadhaarNumber,
-                    name: formData.fullName,
-                }),
-            });
-            const data = await res.json();
-            if (res.ok && data.status === 'success' && data.data?.verified) {
-                setAadhaarVerificationData(data.data);
-                const aadhaarName = data.data.registeredName || formData.fullName;
-
-                toast.success(`Aadhaar e-KYC Verified! Name: ${aadhaarName}`, 'Aadhaar Verified');
-
-                // Update date of birth if available from Aadhaar
-                if (data.data.dob) {
-                    setFormData(prev => ({
-                        ...prev,
-                        dateOfBirth: prev.dateOfBirth || data.data.dob,
-                    }));
-                }
-            } else {
-                setAadhaarVerificationData(null);
-                toast.error(data.message || 'Invalid Aadhaar OTP or name mismatch. Verification failed.', 'Verification Failed');
-            }
-        } catch (err) {
-            toast.error(err.message, 'Verification Error');
-        } finally {
-            setIsVerifyingAadhaarOtp(false);
-        }
-    };
-
-    // --- STEP 2: PAN + Aadhaar Backend Identity Matching ---
-    const runIdentityMatch = async (panName, aadhaarName) => {
-        try {
-            setIsCheckingIdentityMatch(true);
-            const res = await fetch(API_ENDPOINTS.CREATORS.MATCH_IDENTITY, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                },
-                body: JSON.stringify({
-                    panName,
-                    aadhaarName,
-                    panDob: formData.dateOfBirth,
-                    aadhaarDob: aadhaarVerificationData?.dob || formData.dateOfBirth,
-                }),
-            });
-            const data = await res.json();
-            if (res.ok && data.status === 'success' && data.data) {
-                setIdentityMatchData(data.data);
-                if (data.data.isMatch) {
-                    toast.success('PAN and Aadhaar Identity Matched Successfully!', 'Identity Verified');
-                    // Pre-fill verified name to legal name and bank holder
-                    setFormData(prev => ({
-                        ...prev,
-                        fullName: aadhaarName || panName || prev.fullName,
-                        accountHolderName: prev.accountHolderName || aadhaarName || panName,
-                    }));
-                } else {
-                    toast.warning(data.data.message);
-                }
-            }
-        } catch (err) {
-            console.error('Identity match error:', err.message);
-        } finally {
-            setIsCheckingIdentityMatch(false);
-        }
-    };
 
     // --- STEP 3: Bank Account Verification (Penny Drop) ---
     const handleVerifyBank = async () => {
@@ -939,13 +776,34 @@ export default function CreatorKycPage() {
         };
         fetchYoutubeStatus();
 
-        // Check for DigiLocker & YouTube OAuth Redirect Callback params
+        // Restore Step 1 KYC draft if returning from DigiLocker browser redirect or refresh
+        if (typeof window !== 'undefined' && user?.id) {
+            try {
+                const savedDraftRaw = sessionStorage.getItem(`askme_kyc_draft_${user.id}`);
+                if (savedDraftRaw) {
+                    const savedDraft = JSON.parse(savedDraftRaw);
+                    setFormData(prev => ({ ...prev, ...savedDraft }));
+                }
+            } catch (_) {}
+        }
+
+        // Check for DigiLocker OAuth & YouTube OAuth Redirect Callback params
         if (typeof window !== 'undefined') {
             const urlParams = new URLSearchParams(window.location.search);
-            const digiVerifId = urlParams.get('digilocker_verification_id') || urlParams.get('verification_id');
-            if (digiVerifId) {
+            const verificationParam = urlParams.get('verification');
+            const digiTxParam = urlParams.get('tx');
+            const digiResultParam = urlParams.get('result');
+
+            if (verificationParam === 'digilocker') {
                 setStep(2);
-                handleVerifyDigiLockerCallback(digiVerifId);
+                fetchDigiLockerOAuthStatus(savedToken, digiTxParam, {
+                    showFeedback: true,
+                    fallbackResult: digiResultParam,
+                });
+                window.history.replaceState({}, document.title, window.location.pathname);
+            } else {
+                // Hydrate authoritative DigiLocker Aadhaar verification status on page load / refresh
+                fetchDigiLockerOAuthStatus(savedToken, null, { showFeedback: false });
             }
 
             const ytStatusParam = urlParams.get('youtube');
@@ -1077,14 +935,10 @@ export default function CreatorKycPage() {
 
     const handleInputChange = (field, value) => {
         let cleanValue = value;
-        if (field === 'panNumber') {
-            cleanValue = sanitizePanNumber(value);
-        } else if (field === 'ifscCode') {
+        if (field === 'ifscCode') {
             cleanValue = sanitizeIfscCode(value);
         } else if (field === 'accountNumber' || field === 'confirmAccountNumber') {
             cleanValue = String(value || '').replace(/\D/g, '');
-        } else if (field === 'aadhaarNumber') {
-            cleanValue = String(value || '').replace(/\D/g, '').slice(0, 12);
         }
         setFormData(prev => ({ ...prev, [field]: cleanValue }));
         setErrorMsg('');
@@ -1120,8 +974,14 @@ export default function CreatorKycPage() {
     };
 
     const validateStep2 = () => {
-        if (!aadhaarVerificationData?.verified) {
-            return 'Please complete Aadhaar verification via DigiLocker or Aadhaar OTP.';
+        if (!aadhaarVerificationData?.verified || digiLockerStatus !== 'verified') {
+            return 'Please complete Aadhaar verification via DigiLocker before continuing to Bank Details.';
+        }
+        if (aadhaarVerificationData?.nameMatched === false) {
+            return (
+                aadhaarVerificationData?.nameMismatchReason ||
+                'Registered Creator name must exactly match the DigiLocker Aadhaar verified name.'
+            );
         }
         if (aadhaarVerificationData?.dob) {
             const aadhaarAge = calculateAge(aadhaarVerificationData.dob);
@@ -1233,18 +1093,12 @@ export default function CreatorKycPage() {
                 country: formData.country || 'India',
                 pincode: formData.pincode,
 
-                // PAN Info
-                panNumber: formData.panNumber,
-                panHolderName: formData.fullName,
-                panReferenceId: '',
-                panStatus: 'pending',
-
-                // Aadhaar OKYC Info
-                documentType: 'pan_card',
-                aadhaarMasked: aadhaarVerificationData?.maskedAadhaar || `XXXXXXXX${formData.aadhaarNumber.slice(-4)}`,
+                // Aadhaar e-KYC Info (DigiLocker OAuth 2.0)
+                documentType: 'aadhaar_card',
+                aadhaarMasked: aadhaarVerificationData?.maskedAadhaar || '',
                 aadhaarName: aadhaarVerificationData?.registeredName || '',
                 aadhaarDob: aadhaarVerificationData?.dob || formData.dateOfBirth,
-                aadhaarReferenceId: aadhaarVerificationData?.referenceId || '',
+                aadhaarReferenceId: digiLockerTxUuid || aadhaarVerificationData?.referenceId || '',
 
                 // Bank Details
                 accountHolderName: formData.accountHolderName,
@@ -1306,10 +1160,10 @@ export default function CreatorKycPage() {
                         <div className="flex flex-col leading-none">
                             <span className={`font-heading font-black text-[15px] tracking-tight ${theme === 'light' ? 'text-[#1A1D20]' : 'text-white'
                                 }`}>
-                                AskMe
+                                Ask-Me.Live
                             </span>
                             <span className="text-[8px] font-bold text-[#6E6E80] tracking-wider uppercase mt-0.5">
-                                DISCOVER • GROW • ENGAGE
+                                Discover | Grow | Engage | Monetize
                             </span>
                         </div>
                     </Link>
@@ -1494,7 +1348,7 @@ export default function CreatorKycPage() {
                                     </h2>
                                     <p className={`text-xs mt-1 font-medium ${theme === 'light' ? 'text-[#64748B]' : 'text-[#A0A0B2]'
                                         }`}>
-                                        PAN, Aadhaar e-KYC, and Bank Account verification.
+                                        Aadhaar e-KYC via DigiLocker and Bank Account verification.
                                     </p>
                                 </div>
                                 <span className="self-start sm:self-auto px-3.5 py-1.5 rounded-full bg-[#EB1000]/10 text-[#EB1000] border border-[#EB1000]/30 text-xs font-black shrink-0 flex items-center gap-1.5 shadow-sm">
@@ -1951,7 +1805,7 @@ export default function CreatorKycPage() {
                                 </form>
                             )}
 
-                            {/* STEP 2: Document Proof (Unified Single Form Page) */}
+                            {/* STEP 2: Document Proof (DigiLocker Aadhaar Verification Only) */}
                             {step === 2 && (
                                 <form onSubmit={handleNextStep} className="space-y-6">
                                     {/* Step Header */}
@@ -1961,70 +1815,28 @@ export default function CreatorKycPage() {
                                         </span>
                                         <div>
                                             <h3 className={`font-black text-base tracking-tight ${theme === 'light' ? 'text-[#0F172A]' : 'text-white'}`}>
-                                                Step 2 — Verification
+                                                Step 2 — Document Proof
                                             </h3>
-                                            <p className="text-xs text-[#94A3B8] font-medium">Verify your PAN card & complete Aadhaar e-KYC via DigiLocker.</p>
+                                            <p className="text-xs text-[#94A3B8] font-medium">Verify your Aadhaar identity securely through DigiLocker / MeriPehchaan.</p>
                                         </div>
                                     </div>
 
-                                    {/* SECTION 1: PAN CARD VERIFICATION */}
-                                    <div className={`p-6 rounded-3xl border space-y-4 transition-all ${theme === 'light' ? 'bg-white border-[#E2E8F0]' : 'bg-[#141422] border-[#26263A]'}`}>
-                                        <div className="flex items-center justify-between border-b pb-3 border-current/10">
-                                            <div className="flex items-center gap-2">
-                                                <CreditCard className="h-4 w-4 text-[#FF3B30]" />
-                                                <h4 className={`text-xs font-black uppercase tracking-wider ${theme === 'light' ? 'text-[#0F172A]' : 'text-white'}`}>
-                                                    1. PAN Card Verification
-                                                </h4>
-                                            </div>
-                                        </div>
-
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                            <div>
-                                                <label className={`block text-xs font-extrabold mb-2 ${theme === 'light' ? 'text-[#0F172A]' : 'text-[#E2E8F0]'}`}>
-                                                    PAN Number (10 Digits)
-                                                </label>
-                                                <div className="relative">
-                                                    <input
-                                                        type="text"
-                                                        maxLength={10}
-                                                        value={formData.panNumber}
-                                                        onChange={(e) => handleInputChange('panNumber', e.target.value.toUpperCase())}
-                                                        placeholder="e.g. ABCDE1234F"
-                                                        className={`w-full px-4 py-3.5 rounded-xl border text-xs outline-none font-mono uppercase font-bold tracking-wider transition-all ${theme === 'light' ? 'bg-[#F8FAFC] border-[#CBD5E1] text-[#0F172A] focus:border-[#FF3B30]' : 'bg-[#0B0B12] border-[#26263A] text-white focus:border-[#FF3B30]'
-                                                            }`}
-                                                    />
-                                                </div>
-                                            </div>
-
-                                            <div>
-                                                <label className={`block text-xs font-extrabold mb-2 ${theme === 'light' ? 'text-[#0F172A]' : 'text-[#E2E8F0]'}`}>
-                                                    Name
-                                                </label>
-                                                <input
-                                                    type="text"
-                                                    value={formData.fullName}
-                                                    onChange={(e) => handleInputChange('fullName', e.target.value)}
-                                                    placeholder="Rohit Kumar"
-                                                    className={`w-full px-4 py-3.5 rounded-xl border text-xs outline-none font-medium ${theme === 'light' ? 'bg-[#F8FAFC] border-[#CBD5E1] text-[#0F172A]' : 'bg-[#0B0B12] border-[#26263A] text-white'
-                                                        }`}
-                                                    disabled
-                                                />
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    {/* SECTION 2: DIGILOCKER AADHAAR VERIFICATION */}
+                                    {/* DIGILOCKER AADHAAR VERIFICATION */}
                                     <div className={`p-6 rounded-3xl border space-y-5 transition-all ${theme === 'light' ? 'bg-white border-[#E2E8F0]' : 'bg-[#141422] border-[#26263A]'}`}>
                                         <div className="flex items-center justify-between border-b pb-3 border-current/10">
                                             <div className="flex items-center gap-2">
                                                 <ShieldCheck className="h-4 w-4 text-[#FF3B30]" />
                                                 <h4 className={`text-xs font-black uppercase tracking-wider ${theme === 'light' ? 'text-[#0F172A]' : 'text-white'}`}>
-                                                    2.Aadhaar Verification
+                                                    Aadhaar Verification
                                                 </h4>
                                             </div>
-                                            {aadhaarVerificationData?.verified ? (
+                                            {aadhaarVerificationData?.verified && digiLockerStatus === 'verified' ? (
                                                 <span className="text-[11px] font-extrabold text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-lg border border-emerald-500/30 flex items-center gap-1.5">
                                                     <CheckCircle2 className="h-3.5 w-3.5" /> Aadhaar Verified
+                                                </span>
+                                            ) : digiLockerStatus === 'pending' ? (
+                                                <span className="text-[10px] font-bold text-amber-400 bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/30">
+                                                    Verification Pending
                                                 </span>
                                             ) : (
                                                 <span className="text-[10px] font-bold text-amber-500 bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/30">
@@ -2033,127 +1845,104 @@ export default function CreatorKycPage() {
                                             )}
                                         </div>
 
-                                        {!aadhaarVerificationData?.verified ? (
+                                        {isVerifyingDigiLocker && (
+                                            <div className="p-4 rounded-2xl bg-[#181826] border border-[#2A2A3E] flex items-center gap-3 text-xs text-white font-semibold">
+                                                <RefreshCw className="h-4 w-4 animate-spin text-[#FF3B30] shrink-0" />
+                                                <span>Checking authoritative DigiLocker verification status...</span>
+                                            </div>
+                                        )}
+
+                                        {!(aadhaarVerificationData?.verified && digiLockerStatus === 'verified') ? (
                                             <div className="space-y-5">
                                                 {/* DigiLocker Banner Card */}
-                                                <div className="p-5 rounded-2xl bg-gradient-to-r from-[#180A0C] via-[#161624] to-[#0F172A] border border-[#EB1000]/30 space-y-4">
-                                                    <div className="flex items-center justify-between">
-                                                        <div className="flex items-center gap-2 text-xs font-extrabold text-white">
-                                                            <Sparkles className="h-4 w-4 text-[#FF3B30]" />
+                                                <div className={`p-5 rounded-2xl border space-y-4 ${theme === 'light'
+                                                    ? 'bg-[#FFF5F5] border-[#FECACA]'
+                                                    : 'bg-gradient-to-r from-[#180A0C] via-[#161624] to-[#0F172A] border-[#EB1000]/30'
+                                                    }`}>
+                                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                                        <div className={`flex items-center gap-2 text-sm font-extrabold ${theme === 'light' ? 'text-[#0F172A]' : 'text-white'}`}>
+                                                            <Sparkles className="h-4 w-4 text-[#FF3B30] shrink-0" />
                                                             <span>Verify your Aadhaar with DigiLocker</span>
                                                         </div>
-                                                        <span className="text-[10px] font-extrabold text-[#FF3B30] bg-[#EB1000]/10 px-2.5 py-1 rounded-full border border-[#EB1000]/30">
-                                                            Recommended
+                                                        <span className="self-start sm:self-auto text-[10px] font-extrabold text-[#FF3B30] bg-[#EB1000]/10 px-2.5 py-1 rounded-full border border-[#EB1000]/30">
+                                                            MeriPehchaan OAuth 2.0
                                                         </span>
                                                     </div>
-                                                    {/* <p className="text-xs text-[#94A3B8] leading-relaxed">
-                                                        Seamless and secure way to share your verified government documents directly from DigiLocker.
-                                                    </p> */}
 
-                                                    <div>
-                                                        <label className="block text-xs font-extrabold mb-2 text-white">
-                                                            Aadhaar Number (12 Digits) *
-                                                        </label>
-                                                        <input
-                                                            type="text"
-                                                            inputMode="numeric"
-                                                            maxLength={12}
-                                                            required
-                                                            value={formData.aadhaarNumber || ''}
-                                                            onChange={(e) => handleInputChange('aadhaarNumber', e.target.value.replace(/\D/g, ''))}
-                                                            placeholder="e.g. 123456789012"
-                                                            className="w-full px-4 py-3.5 rounded-xl border border-[#26263A] bg-[#0B0B12] text-white text-sm outline-none font-mono font-bold tracking-widest focus:border-[#FF3B30]"
-                                                        />
-                                                    </div>
+                                                    <p className={`text-xs leading-relaxed ${theme === 'light' ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                                                        Securely verify your identity through DigiLocker/MeriPehchaan.
+                                                    </p>
+
+                                                    {/* Pending State Box */}
+                                                    {digiLockerStatus === 'pending' && (
+                                                        <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300 space-y-2.5">
+                                                            <p className="font-bold flex items-center gap-2">
+                                                                <RefreshCw className="h-3.5 w-3.5 animate-spin shrink-0" />
+                                                                DigiLocker verification is pending confirmation.
+                                                            </p>
+                                                            <div className="flex flex-wrap gap-2">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => fetchDigiLockerOAuthStatus(token || getCreatorToken(), digiLockerTxUuid, { showFeedback: true })}
+                                                                    disabled={isVerifyingDigiLocker}
+                                                                    className="px-3.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 font-bold text-[11px] transition cursor-pointer"
+                                                                >
+                                                                    Refresh Status
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    )}
+
+                                                    {/* Failed / Cancelled / Expired Error Box */}
+                                                    {(digiLockerStatus === 'failed' || digiLockerStatus === 'cancelled' || digiLockerStatus === 'expired') && digiLockerError && (
+                                                        <div className="p-4 rounded-xl bg-[#FF3D71]/10 border border-[#FF3D71]/30 text-xs text-[#FF88A8] space-y-2">
+                                                            <p className="font-bold text-[#FF3D71] flex items-center gap-2">
+                                                                <AlertTriangle className="h-4 w-4 shrink-0" />
+                                                                <span>
+                                                                    {digiLockerStatus === 'cancelled'
+                                                                        ? 'Authorization Cancelled'
+                                                                        : digiLockerStatus === 'expired'
+                                                                            ? 'Session Expired'
+                                                                            : 'Aadhaar Verification Failed'}
+                                                                </span>
+                                                            </p>
+                                                            <p className="leading-relaxed">{digiLockerError}</p>
+                                                        </div>
+                                                    )}
 
                                                     {/* Consent Checkbox */}
                                                     <div className="pt-1">
-                                                        <label className="flex items-center gap-3 text-xs text-gray-300 font-medium cursor-pointer">
+                                                        <label className={`flex items-start gap-3 text-xs font-medium cursor-pointer ${theme === 'light' ? 'text-[#334155]' : 'text-gray-300'}`}>
                                                             <input
                                                                 type="checkbox"
                                                                 checked={digiConsentAgreed}
                                                                 onChange={(e) => setDigiConsentAgreed(e.target.checked)}
-                                                                className="w-4 h-4 rounded text-[#FF3B30] focus:ring-[#FF3B30] accent-[#FF3B30] border-gray-600 bg-gray-900 cursor-pointer"
+                                                                className="mt-0.5 w-4 h-4 rounded text-[#FF3B30] focus:ring-[#FF3B30] accent-[#FF3B30] border-gray-600 bg-gray-900 cursor-pointer shrink-0"
                                                             />
-                                                            <span>I agree to share my verified Aadhaar details with AskMe</span>
+                                                            <span>I consent to share my permitted Aadhaar identity details from DigiLocker / MeriPehchaan with AskMe for Creator KYC verification.</span>
                                                         </label>
                                                     </div>
 
                                                     <div className="flex flex-col sm:flex-row gap-3 pt-2">
                                                         <button
                                                             type="button"
-                                                            onClick={async () => {
-                                                                if (!digiConsentAgreed) {
-                                                                    toast.error('Please accept consent to proceed.', 'Consent Required');
-                                                                    return;
-                                                                }
-                                                                if (formData.aadhaarNumber && formData.aadhaarNumber.length === 12) {
-                                                                    await handleSendDigiLockerOtp();
-                                                                } 
-                                                            }}
-                                                            disabled={!digiConsentAgreed || isSendingDigiLockerOtp || isInitiatingDigiLocker}
-                                                            className="flex-1 py-3.5 px-6 rounded-xl bg-gradient-to-r from-[#FF3B30] via-[#EB1000] to-[#C90D00] hover:from-[#FF4D43] hover:to-[#EB1000] text-white font-black text-xs uppercase tracking-wider transition-all shadow-xl shadow-[#EB1000]/30 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                                                            onClick={handleInitDigiLocker}
+                                                            disabled={!digiConsentAgreed || isInitiatingDigiLocker || isVerifyingDigiLocker}
+                                                            className="flex-1 py-3.5 px-6 rounded-xl bg-gradient-to-r from-[#FF3B30] via-[#EB1000] to-[#C90D00] hover:from-[#FF4D43] hover:to-[#EB1000] text-white font-black text-xs uppercase tracking-wider transition-all shadow-xl shadow-[#EB1000]/30 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                                                         >
-                                                            {isSendingDigiLockerOtp || isInitiatingDigiLocker ? (
-                                                                <><RefreshCw className="h-4 w-4 animate-spin" /> Connecting to DigiLocker...</>
+                                                            {isInitiatingDigiLocker ? (
+                                                                <><RefreshCw className="h-4 w-4 animate-spin" /> Redirecting to DigiLocker...</>
+                                                            ) : digiLockerStatus === 'failed' || digiLockerStatus === 'cancelled' || digiLockerStatus === 'expired' ? (
+                                                                <><RefreshCw className="h-4 w-4" /> Retry Verification with DigiLocker</>
                                                             ) : (
-                                                                <><ShieldCheck className="h-4 w-4" /> Verify </>
+                                                                <><ShieldCheck className="h-4 w-4" /> Verify with DigiLocker</>
                                                             )}
                                                         </button>
                                                     </div>
 
-                                                    {/* DigiLocker OTP Input Box */}
-                                                    {showDigiLockerOtpBox && (
-                                                        <div className="p-5 rounded-2xl border border-[#00F5D4]/40 bg-[#00F5D4]/5 space-y-4 mt-3 animate-scale-up">
-                                                            <div className="flex items-center justify-between">
-                                                                <label className="text-xs font-extrabold text-[#00F5D4] flex items-center gap-2">
-                                                                    <KeyRound className="h-4 w-4" /> Enter 6-Digit DigiLocker Aadhaar OTP
-                                                                </label>
-                                                                <span className="text-[11px] text-gray-400">Sent to Aadhaar linked mobile</span>
-                                                            </div>
-                                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                                                <div>
-                                                                    <label className="text-[11px] font-bold text-gray-300 block mb-1">DigiLocker OTP *</label>
-                                                                    <input
-                                                                        type="text"
-                                                                        maxLength={6}
-                                                                        value={digiLockerOtp}
-                                                                        onChange={(e) => setDigiLockerOtp(e.target.value.replace(/\D/g, ''))}
-                                                                        placeholder="6-digit OTP"
-                                                                        className="w-full px-3 py-2.5 rounded-xl border border-[#2A2A3E] bg-[#101018] text-white text-xs font-mono font-bold text-center outline-none focus:border-[#00F5D4]"
-                                                                    />
-                                                                </div>
-                                                                <div>
-                                                                    <label className="text-[11px] font-bold text-gray-300 block mb-1">DigiLocker PIN (Optional)</label>
-                                                                    <input
-                                                                        type="password"
-                                                                        maxLength={6}
-                                                                        value={digiLockerPin}
-                                                                        onChange={(e) => setDigiLockerPin(e.target.value.replace(/\D/g, ''))}
-                                                                        placeholder="6-digit PIN"
-                                                                        className="w-full px-3 py-2.5 rounded-xl border border-[#2A2A3E] bg-[#101018] text-white text-xs font-mono font-bold text-center outline-none focus:border-[#00F5D4]"
-                                                                    />
-                                                                </div>
-                                                            </div>
-
-                                                            <button
-                                                                type="button"
-                                                                onClick={handleVerifyDigiLockerOtp}
-                                                                disabled={isVerifyingDigiLockerOtp || digiLockerOtp.length < 4}
-                                                                className="w-full py-3 rounded-xl bg-gradient-to-r from-[#00E676] to-[#00C853] text-black font-black text-xs uppercase tracking-wider shadow-md transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
-                                                            >
-                                                                {isVerifyingDigiLockerOtp ? (
-                                                                    <><RefreshCw className="h-4 w-4 animate-spin" /> Verifying DigiLocker Identity...</>
-                                                                ) : (
-                                                                    <><Check className="h-4 w-4 stroke-[3]" /> Verify DigiLocker Aadhaar OTP</>
-                                                                )}
-                                                            </button>
-                                                        </div>
-                                                    )}
-
                                                     <div className="flex items-center gap-2 text-xs text-[#94A3B8] pt-1">
                                                         <Lock className="w-4 h-4 text-emerald-400 shrink-0" />
-                                                        <span>Your data is safe and secure. We only access what you consent to.</span>
+                                                        <span>Your data is safe and secure. No full Aadhaar number is stored by AskMe.</span>
                                                     </div>
                                                 </div>
                                             </div>
@@ -2172,16 +1961,44 @@ export default function CreatorKycPage() {
                                                             <span className="font-extrabold text-xs uppercase tracking-wide">{aadhaarVerificationData?.registeredName || formData.fullName}</span>
                                                         </div>
                                                         <div className="p-3 rounded-xl bg-[#0B0B12] border border-[#26263A] text-white">
-                                                            <span className="text-gray-400 text-[10px] block font-medium uppercase">DOB & Gender</span>
-                                                            <span className="font-extrabold text-xs">{aadhaarVerificationData?.dob || formData.dateOfBirth || '15-08-1998'} &bull; {aadhaarVerificationData?.gender || 'Male'}</span>
+                                                            <span className="text-gray-400 text-[10px] block font-medium uppercase">
+                                                                {aadhaarVerificationData?.maskedAadhaar ? 'Aadhaar & DOB' : 'DOB & Gender'}
+                                                            </span>
+                                                            <span className="font-extrabold text-xs">
+                                                                {aadhaarVerificationData?.maskedAadhaar ? `${aadhaarVerificationData.maskedAadhaar} • ` : ''}
+                                                                {aadhaarVerificationData?.dob || formData.dateOfBirth || 'Verified'}
+                                                                {aadhaarVerificationData?.gender ? ` • ${aadhaarVerificationData.gender}` : ''}
+                                                            </span>
                                                         </div>
                                                     </div>
 
                                                     <div className="flex items-center gap-2 text-xs font-bold pt-1">
                                                         <Lock className="w-4 h-4 text-[#00E676] shrink-0" />
-                                                        <span>Identity matched with your provided details.</span>
+                                                        <span>Verified through DigiLocker / MeriPehchaan OAuth 2.0.</span>
                                                     </div>
                                                 </div>
+
+                                                {aadhaarVerificationData?.nameMatched === false && (
+                                                    <div className="p-4 rounded-2xl bg-[#FF3D71]/10 border border-[#FF3D71]/40 text-[#FF3D71] space-y-2.5 text-left">
+                                                        <div className="flex items-center gap-2 text-xs font-black">
+                                                            <AlertTriangle className="w-4 h-4 shrink-0" />
+                                                            <span>Name Mismatch — Cannot Proceed to Bank Details</span>
+                                                        </div>
+                                                        <p className="text-[11px] font-medium opacity-90">
+                                                            {aadhaarVerificationData?.nameMismatchReason || 'Registered Creator name must exactly match the DigiLocker Aadhaar verified name.'}
+                                                        </p>
+                                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+                                                            <div className="p-2.5 rounded-xl bg-[#0B0B12] border border-[#FF3D71]/30 text-white">
+                                                                <span className="text-gray-400 text-[9px] block font-bold uppercase">Registered Name</span>
+                                                                <span className="font-extrabold uppercase">{aadhaarVerificationData?.registeredAccountName || creatorUser?.full_name || formData.fullName || 'Not available'}</span>
+                                                            </div>
+                                                            <div className="p-2.5 rounded-xl bg-[#0B0B12] border border-[#FF3D71]/30 text-white">
+                                                                <span className="text-gray-400 text-[9px] block font-bold uppercase">Aadhaar Verified Name</span>
+                                                                <span className="font-extrabold uppercase">{aadhaarVerificationData?.registeredName || 'Not available'}</span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                )}
                                             </div>
                                         )}
                                     </div>
@@ -2200,8 +2017,8 @@ export default function CreatorKycPage() {
                                         </button>
                                         <button
                                             type="submit"
-                                            disabled={!aadhaarVerificationData?.verified}
-                                            className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-[#FF3B30] to-[#EB1000] hover:from-[#FF4D43] hover:to-[#FF1A0A] text-white font-black text-xs uppercase tracking-wider shadow-xl shadow-[#EB1000]/30 hover:scale-[1.02] transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+                                            disabled={!(aadhaarVerificationData?.verified && digiLockerStatus === 'verified' && aadhaarVerificationData?.nameMatched !== false)}
+                                            className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-[#FF3B30] to-[#EB1000] hover:from-[#FF4D43] hover:to-[#FF1A0A] text-white font-black text-xs uppercase tracking-wider shadow-xl shadow-[#EB1000]/30 hover:scale-[1.02] transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
                                         >
                                             <span>Continue to Bank Details</span>
                                             <ArrowRight className="h-4 w-4" />
@@ -2443,12 +2260,12 @@ export default function CreatorKycPage() {
                                             </div>
                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                                                 <div>
-                                                    <span className="text-[10px] text-gray-400 block">PAN Number</span>
-                                                    <span className="font-mono font-bold text-[#EB1000] uppercase">{formData.panNumber || 'Not provided'}</span>
+                                                    <span className="text-[10px] text-gray-400 block">Verification Provider</span>
+                                                    <span className="font-bold text-white">DigiLocker / MeriPehchaan</span>
                                                 </div>
                                                 <div>
                                                     <span className="text-[10px] text-gray-400 block">Aadhaar e-KYC</span>
-                                                    <span className="font-mono font-bold text-[#00F5D4]">{aadhaarVerificationData?.maskedAadhaar || `XXXXXXXX${formData.aadhaarNumber.slice(-4)}`}</span>
+                                                    <span className="font-mono font-bold text-[#00F5D4]">{aadhaarVerificationData?.maskedAadhaar || 'Verified via DigiLocker'}</span>
                                                 </div>
                                             </div>
                                         </div>

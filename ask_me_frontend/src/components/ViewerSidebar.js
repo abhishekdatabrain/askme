@@ -325,9 +325,13 @@ function ViewerSidebarContent({ theme: propTheme, onToggleTheme, activeTab: curr
               <Logo size="md" />
               <div>
                 <span className={`font-heading font-black text-lg block leading-none ${theme === 'light' ? 'text-[#0F172A]' : 'text-white'}`}>
-                  Ask-Me <span className="text-[#EB1000]">.Live</span>
+                  Ask-Me <span className="texAsk-Met-[#EB1000]">.Live</span>
                 </span>
+                <span className={`text-[10px] font-bold uppercase tracking-wider block mt-1 ${theme === 'light' ? 'text-[#6C757D]' : 'text-[#8B8B96]'}`}>
+                Viewer
+              </span>
               </div>
+              
             </Link>
             <button
               onClick={() => setMobileOpen(false)}

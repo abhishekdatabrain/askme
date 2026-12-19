@@ -799,47 +799,49 @@ function ViewerPaymentContent() {
   return (
     <div className="min-h-screen bg-[#0A0A0F] text-[#F5F5F7] font-sans flex flex-col selection:bg-[#00F5D4] selection:text-[#0A0A0F] relative">
       {/* Header Bar */}
-      <header className="border-b border-[#1C1C26] bg-[#13131A] px-6 py-4 flex items-center justify-between sticky top-0 z-20 shadow-xl">
-        <Link href="/" className="flex items-center gap-2.5">
-          <Logo size="md" />
-          <div>
-            <span className="font-heading font-black text-lg text-white block leading-none">
-              AskMe <span className="text-brand-gradient">PAY</span>
-            </span>
-            <span className="text-[10px] font-bold text-[#8B8B96] uppercase tracking-wider block mt-1">
-              Secure Live Stream Payouts
-            </span>
-          </div>
-        </Link>
+      <header className="sticky top-0 z-50 bg-transparent py-3 px-2 sm:px-4 lg:px-6">
+        <div className="max-w-7xl mx-auto bg-[#0F0F18]/90 backdrop-blur-md border border-[#202030] py-2 px-3 sm:px-6 shadow-xl rounded-full">
+          <div className="flex items-center justify-between gap-2 sm:gap-3">
+            <Link href="/" className="flex items-center gap-2 sm:gap-2.5 min-w-0 group">
+              <Logo size="sm" />
+              <div className="flex flex-col leading-none min-w-0">
+                <span className="font-heading font-black text-white text-sm sm:text-[15px] tracking-tight whitespace-nowrap">
+                  Ask-Me<span className="text-[#EB1000]">.Live</span>
+                </span>
+                <span className="hidden min-[410px]:block text-[7px] sm:text-[8px] font-bold text-[#6E6E80] tracking-wider uppercase mt-0.5 truncate">
+                  Discover | Grow | Engage | Monetize
+                </span>
+              </div>
+            </Link>
 
-        <div className="flex items-center gap-3">
-          {viewerUser ? (
-            <div className="flex items-center gap-2 text-xs">
-              <span className="text-white font-bold hidden sm:inline">{viewerUser.name}</span>
-              <button
-                type="button"
-                onClick={() => {
-                  clearViewerSession();
-                  setViewerUser(null);
-                  setViewerName('');
-                  setIsVipMember(false);
-                }}
-                className="text-[11px] text-[#8B8B96] hover:text-[#FF3D71] transition underline"
-              >
-                Logout
-              </button>
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              {viewerUser ? (
+                <div className="flex items-center gap-2.5 text-xs">
+                  <span className="text-white font-bold hidden sm:inline">{viewerUser.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearViewerSession();
+                      setViewerUser(null);
+                      setViewerName('');
+                      setIsVipMember(false);
+                    }}
+                    className="px-3.5 py-1.5 rounded-full bg-[#1C1C26] border border-[#2A2A3E] text-[11px] font-bold text-[#C7C7D4] hover:text-[#FF3D71] hover:border-[#FF3D71]/40 transition cursor-pointer"
+                  >
+                    Logout
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowAuthModal(true)}
+                  className="px-4 sm:px-5 py-2 rounded-full bg-gradient-to-r from-[#EB1000] to-[#CC0E00] text-white font-bold text-xs sm:text-[13px] shadow-lg shadow-[#EB1000]/30 hover:opacity-90 transition-all cursor-pointer flex items-center gap-1.5"
+                >
+                  <LogIn className="h-3.5 w-3.5" /> Login
+                </button>
+              )}
             </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setShowAuthModal(true)}
-              className="px-3 py-1.5 rounded-xl bg-brand-gradient text-white font-black text-xs shadow-md glow-teal hover:opacity-95 transition cursor-pointer flex items-center gap-1.5"
-            >
-              <LogIn className="h-3.5 w-3.5" /> Login
-            </button>
-          )}
-
-
+          </div>
         </div>
       </header>
 

@@ -10,8 +10,16 @@ class CreatorAdminService {
     const rawStatus = (c.status).toLowerCase();
     const accountStatus = rawStatus.charAt(0).toUpperCase() + rawStatus.slice(1);
 
-    const rawKyc = (c.profile?.kyc_status || 'pending').toLowerCase();
-    const kycStatus = rawKyc === 'approved' ? 'Approved' : rawKyc === 'rejected' ? 'Rejected' : 'Pending';
+    const rawKyc = (c.profile?.kyc_status || '').toLowerCase();
+    const kycStatusMap = {
+      approved: 'Approved',
+      rejected: 'Rejected',
+      pending: 'Pending',
+      manual_review: 'Manual Review',
+      under_review: 'Manual Review',
+      not_submitted: 'Not Submitted',
+    };
+    const kycStatus = kycStatusMap[rawKyc] || 'Not Submitted';
 
     const fullName = c.full_name || '';
     const avatarInitials = fullName.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2) || 'CR';
@@ -38,6 +46,7 @@ class CreatorAdminService {
       createdAt: rawDate || formattedDate,
       created_at: rawDate || formattedDate,
       kycStatus,
+      rawKycStatus: rawKyc,
       accountStatus,
       balance: balanceVal,
       walletBalance: balanceVal,

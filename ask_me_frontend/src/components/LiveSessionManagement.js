@@ -53,6 +53,7 @@ export default function LiveSessionManagement({ activeSubTab }) {
           donationsTotal: `₹${(s.totalDonations || 0).toLocaleString()}`,
           questionsCount: s.questionsCount !== undefined ? s.questionsCount : 0,
           overlaySocket: s.overlayUrl || ``,
+          paymentLink: s.streamUrl || s.paymentLink || ``,
           qrImageUrl: s.qrImageUrl || ``,
           isSuspicious: s.qrStatus === 'Suspended',
           sessionStatus: s.qrStatus || 'Active',
@@ -135,10 +136,8 @@ export default function LiveSessionManagement({ activeSubTab }) {
           >
             <div className="flex items-center justify-between border-b border-[#1C1C26] pb-3 mb-3">
               <div className="flex items-center gap-2.5">
-                <PlatformIcon platform={session.platform} className="h-6 w-6" />
                 <div>
                   <h4 className="font-bold text-white text-sm">{session.creatorName}</h4>
-                  <span className="text-[10px] text-[#8B8B96]">{session.handle}</span>
                   <p className="text-[10px] text-[#8B8B96]">{session.category}</p>
                 </div>
               </div>
@@ -153,7 +152,7 @@ export default function LiveSessionManagement({ activeSubTab }) {
             <div className="flex items-center gap-4 mb-3">
               {/* Generated QR Code Preview matching requirement #17 */}
               <div className="shrink-0 cursor-pointer hover:scale-105 transition" onClick={() => setSelectedQrModal(session)}>
-                <BrandedQrCode qrUrl={session.qrImageUrl} size="sm" showBrandHeader={false} />
+                <BrandedQrCode paymentLink={session.paymentLink} qrUrl={session.qrImageUrl} size="sm" showBrandHeader={false} />
               </div>
 
               <div className="flex-1 space-y-2 text-xs">
@@ -218,7 +217,7 @@ export default function LiveSessionManagement({ activeSubTab }) {
             <h3 className="font-bold text-white text-base">Generated Stream QR Overlay</h3>
             <p className="text-xs text-[#8B8B96]">{selectedQrModal.creatorName} ({selectedQrModal.handle})</p>
             <div className="inline-block mx-auto">
-              <BrandedQrCode qrUrl={selectedQrModal.qrImageUrl} size="lg" showBrandHeader={true} />
+              <BrandedQrCode paymentLink={selectedQrModal.paymentLink} qrUrl={selectedQrModal.qrImageUrl} size="lg" showBrandHeader={true} />
             </div>
             <button
               onClick={() => setSelectedQrModal(null)}

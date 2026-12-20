@@ -10,7 +10,7 @@ import Logo from '../components/Logo';
 import VipMembershipModal from '@/components/VipMembershipModal';
 import StreamPlayerModal from '@/components/StreamPlayerModal';
 import { API_ENDPOINTS, getMediaUrl, DEFAULT_AVATAR, DEFAULT_BANNER } from '@/config/api';
-import { getViewerToken, getCookie, getViewerUser } from '@/utils/cookies';
+import { getViewerToken, getCookie, getViewerUser, getActiveAuthSession } from '@/utils/cookies';
 import { useToast } from '@/context/ToastContext';
 import AuthModal from '@/components/AuthModal';
 import OriginalScannerImage from '@/components/OriginalScannerImage';
@@ -78,6 +78,14 @@ export default function Home() {
   const [authModalMode, setAuthModalMode] = useState('login');
 
   const openAuthModal = (role = 'viewer', mode = 'login') => {
+    const activeSession = getActiveAuthSession();
+    if (activeSession) {
+      toast?.info(
+        `You are already logged in as a ${activeSession.role === 'creator' ? 'Creator' : 'Viewer'}.`,
+        'Already Logged In'
+      );
+      return;
+    }
     setAuthModalRole(role);
     setAuthModalMode(mode);
     setAuthModalOpen(true);
@@ -85,6 +93,14 @@ export default function Home() {
 
   useEffect(() => {
     const handleOpenAuthEvent = (e) => {
+      const activeSession = getActiveAuthSession();
+      if (activeSession) {
+        toast?.info(
+          `You are already logged in as a ${activeSession.role === 'creator' ? 'Creator' : 'Viewer'}.`,
+          'Already Logged In'
+        );
+        return;
+      }
       const { role = 'viewer', mode = 'login' } = e.detail || {};
       setAuthModalRole(role);
       setAuthModalMode(mode);
@@ -174,8 +190,13 @@ export default function Home() {
     // Check viewer authentication ONLY (do not accept creator askme_token for viewer VIP actions)
     const token = getViewerToken() || getCookie('askme_viewer_token');
 
-    // IF NOT LOGGED IN AS VIEWER -> OPEN POPUP AUTH MODAL ON LANDING PAGE
+    // IF NOT LOGGED IN AS VIEWER
     if (!token) {
+      const activeSession = getActiveAuthSession();
+      if (activeSession?.role === 'creator') {
+        toast?.info('You are already logged in as a Creator. Please use a Viewer account to join VIP.', 'Already Logged In');
+        return;
+      }
       openAuthModal('viewer', 'login');
       return;
     }
@@ -301,7 +322,7 @@ export default function Home() {
               banner: getMediaUrl(item.session?.thumbnail || item.banner) || DEFAULT_BANNER,
               category: item.category || item.session?.category || 'Technology',
               platform: item.session?.platform?.toLowerCase() || item.platform || 'youtube',
-              minFee: item.minFee || item.session?.minDonationAmount ,
+              minFee: item.minFee || item.session?.minDonationAmount,
               subscribers: subsFormatted,
               sessionCode: item.session?.sessionCode,
               rating: item.rating,
@@ -1297,7 +1318,7 @@ export default function Home() {
                     type="button"
                     onClick={() => setGuaranteedVisibilityTab(tab.id)}
                     className={`px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer ${isActive
-                      ? 'bg-white text-black shadow-lg shadow-white/10'
+                      ? 'bg-[#EB1000] text-white shadow-lg shadow-[#EB1000]/30'
                       : 'bg-transparent text-[#7A7A8E] hover:text-white'
                       }`}
                   >

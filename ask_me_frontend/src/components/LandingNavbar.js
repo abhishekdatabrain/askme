@@ -29,7 +29,8 @@ import {
   clearCreatorSession,
   isTokenExpired,
   getCookie,
-  getCookieJson
+  getCookieJson,
+  getActiveAuthSession
 } from '@/utils/cookies';
 import { API_ENDPOINTS, getMediaUrl } from '@/config/api';
 import { getSocket } from '@/config/socket';
@@ -100,6 +101,15 @@ export default function LandingNavbar() {
     window.addEventListener('scroll', handleScroll);
 
     const handleOpenAuthEvent = (e) => {
+      const activeSession = getActiveAuthSession();
+      if (activeSession) {
+        setMobileMenuOpen(false);
+        toast?.info(
+          `You are already logged in as a ${activeSession.role === 'creator' ? 'Creator' : 'Viewer'}.`,
+          'Already Logged In'
+        );
+        return;
+      }
       const { role = 'viewer', mode = 'login' } = e.detail || {};
       setAuthRole(role);
       setAuthMode(mode);
@@ -181,6 +191,15 @@ export default function LandingNavbar() {
   }, [userRole, currentUser?.id]);
 
   const openAuth = (role = 'viewer', mode = 'login') => {
+    const activeSession = getActiveAuthSession();
+    if (activeSession) {
+      setMobileMenuOpen(false);
+      toast?.info(
+        `You are already logged in as a ${activeSession.role === 'creator' ? 'Creator' : 'Viewer'}.`,
+        'Already Logged In'
+      );
+      return;
+    }
     setAuthRole(role);
     setAuthMode(mode);
     setAuthModalOpen(true);
@@ -302,8 +321,8 @@ export default function LandingNavbar() {
                   className="flex items-center gap-2.5 py-1.5 pl-2 pr-3.5 rounded-full bg-[#161622] hover:bg-[#1E1E2E] border border-[#26263A] transition-all cursor-pointer shadow-md group"
                 >
                   <div className={`h-7 w-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 text-white shadow-sm overflow-hidden ${userRole === 'creator'
-                      ? 'bg-gradient-to-tr from-[#EB1000] to-[#FF4633]'
-                      : 'bg-gradient-to-tr from-emerald-600 to-teal-500'
+                    ? 'bg-gradient-to-tr from-[#EB1000] to-[#FF4633]'
+                    : 'bg-gradient-to-tr from-emerald-600 to-teal-500'
                     }`}>
                     {userAvatar ? (
                       <img src={userAvatar} alt={displayName} className="h-full w-full object-cover" />
@@ -331,8 +350,8 @@ export default function LandingNavbar() {
                     <div className="p-3 rounded-xl bg-[#161624] border border-[#222234] mb-1.5">
                       <div className="flex items-center gap-2.5">
                         <div className={`h-9 w-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0 text-white shadow-sm overflow-hidden ${userRole === 'creator'
-                            ? 'bg-gradient-to-tr from-[#EB1000] to-[#FF4633]'
-                            : 'bg-gradient-to-tr from-emerald-600 to-teal-500'
+                          ? 'bg-gradient-to-tr from-[#EB1000] to-[#FF4633]'
+                          : 'bg-gradient-to-tr from-emerald-600 to-teal-500'
                           }`}>
                           {userAvatar ? (
                             <img src={userAvatar} alt={displayName} className="h-full w-full object-cover" />
@@ -348,8 +367,8 @@ export default function LandingNavbar() {
                       <div className="mt-2.5 pt-2 border-t border-white/5 flex items-center justify-between">
                         <span className="text-[10px] text-gray-400 font-medium">Account Role</span>
                         <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${userRole === 'creator'
-                            ? 'bg-[#EB1000]/15 text-[#FF5A43] border-[#EB1000]/30'
-                            : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                          ? 'bg-[#EB1000]/15 text-[#FF5A43] border-[#EB1000]/30'
+                          : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
                           }`}>
                           {userRole === 'creator' ? 'Creator' : 'Viewer / Fan'}
                         </span>
@@ -497,8 +516,8 @@ export default function LandingNavbar() {
                   <div className="p-2.5 rounded-xl bg-[#161622] border border-[#262638] flex items-center justify-between">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className={`h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0 overflow-hidden ${userRole === 'creator'
-                          ? 'bg-gradient-to-tr from-[#EB1000] to-[#FF4633]'
-                          : 'bg-gradient-to-tr from-emerald-600 to-teal-500'
+                        ? 'bg-gradient-to-tr from-[#EB1000] to-[#FF4633]'
+                        : 'bg-gradient-to-tr from-emerald-600 to-teal-500'
                         }`}>
                         {userAvatar ? (
                           <img src={userAvatar} alt={displayName} className="h-full w-full object-cover" />

@@ -80,7 +80,7 @@ export function handleAdminTokenExpiration(message = "Invalid or expired token. 
       type: 'error',
       title: 'Session Expired'
     }));
-  } catch (e) {}
+  } catch (e) { }
 
   window.dispatchEvent(new CustomEvent('askme_toast', {
     detail: {
@@ -133,4 +133,45 @@ export function setViewerSession(token, user) {
 export function clearViewerSession() {
   removeCookie('askme_viewer_token');
   removeCookie('askme_viewer_user');
+}
+
+export function getActiveAuthSession() {
+  if (typeof window === 'undefined') return null;
+
+  let creatorUser = null;
+  try {
+    creatorUser = getCreatorUser() || getCookieJson('askme_user') || JSON.parse(localStorage.getItem('askme_user') || 'null');
+  } catch {
+    creatorUser = null;
+  }
+  const creatorToken = getCreatorToken() || getCookie('askme_token') || localStorage.getItem('askme_token');
+  if (creatorToken && !isTokenExpired(creatorToken)) {
+    const kyc = String(creatorUser?.kycStatus || creatorUser?.kyc_status || 'not_submitted').toLowerCase();
+    const status = String(creatorUser?.status || '').toLowerCase();
+    const redirectUrl = kyc === 'approved' && status === 'active' ? '/creators/dashboard' : '/creators/kyc';
+    return {
+      role: 'creator',
+      token: creatorToken,
+      user: creatorUser,
+      redirectUrl,
+    };
+  }
+
+  let viewerUser = null;
+  try {
+    viewerUser = getViewerUser() || getCookieJson('askme_viewer_user') || JSON.parse(localStorage.getItem('askme_viewer_user') || 'null');
+  } catch {
+    viewerUser = null;
+  }
+  const viewerToken = getViewerToken() || getCookie('askme_viewer_token') || localStorage.getItem('askme_viewer_token');
+  if (viewerToken && !isTokenExpired(viewerToken)) {
+    return {
+      role: 'viewer',
+      token: viewerToken,
+      user: viewerUser,
+      redirectUrl: '/viewers/dashboard',
+    };
+  }
+
+  return null;
 }

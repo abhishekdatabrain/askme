@@ -73,7 +73,7 @@ export default function CreatorManagement({ activeSubTab }) {
               email: c.email || 'N/A',
               mobile: c.mobile || 'N/A',
               category: c.category || 'Creator',
-              kycStatus: c.kycStatus || 'Approved',
+              kycStatus: c.kycStatus || 'Not Submitted',
               accountStatus: c.accountStatus,
               totalDonations: `₹${(c.totalRevenue || bal || 0).toLocaleString()}`,
               platform: 'youtube',
@@ -234,9 +234,10 @@ export default function CreatorManagement({ activeSubTab }) {
                   {c.createdAt}
                 </td>
                 <td className="py-3.5 px-2">
-                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${c.kycStatus === 'Approved' ? 'bg-[#00E676]/10 text-[#00E676] border border-[#00E676]/30' :
-                    c.kycStatus === 'Pending' ? 'bg-[#FFD60A]/10 text-[#FFD60A] border border-[#FFD60A]/30' :
-                      'bg-[#FF3D71]/10 text-[#FF3D71] border border-[#FF3D71]/30'
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${c.kycStatus === 'Approved' ? 'bg-[#00E676]/10 text-[#00E676] border border-[#00E676]/30' :
+                    (c.kycStatus === 'Pending' || c.kycStatus === 'Manual Review') ? 'bg-[#FFD60A]/10 text-[#FFD60A] border border-[#FFD60A]/30' :
+                      c.kycStatus === 'Not Submitted' ? 'bg-[#8B8B96]/10 text-[#8B8B96] border border-[#8B8B96]/30' :
+                        'bg-[#FF3D71]/10 text-[#FF3D71] border border-[#FF3D71]/30'
                     }`}>
                     {c.kycStatus}
                   </span>
@@ -348,7 +349,6 @@ export default function CreatorManagement({ activeSubTab }) {
 
             <div className="space-y-3 text-xs">
               <div className="p-3 rounded-xl bg-[#0A0A0F] border border-[#1C1C26] flex items-center gap-3">
-                <PlatformIcon platform={selectedCreatorForView.platform} className="h-8 w-8" />
                 <div>
                   <h4 className="font-bold text-white text-sm">{selectedCreatorForView.name}</h4>
                   <span className="text-[#8B8B96]">{selectedCreatorForView.followers} Followers • Registered {selectedCreatorForView.registeredDate}</span>
@@ -369,7 +369,11 @@ export default function CreatorManagement({ activeSubTab }) {
               <div className="grid grid-cols-2 gap-2">
                 <div className="p-2.5 rounded-xl bg-[#0A0A0F] border border-[#1C1C26]">
                   <span className="text-[10px] text-[#8B8B96] block">KYC Status</span>
-                  <span className="font-bold text-[#00E676]">{selectedCreatorForView.kycStatus}</span>
+                  <span className={`font-bold ${selectedCreatorForView.kycStatus === 'Approved' ? 'text-[#00E676]' :
+                    (selectedCreatorForView.kycStatus === 'Pending' || selectedCreatorForView.kycStatus === 'Manual Review') ? 'text-[#FFD60A]' :
+                      selectedCreatorForView.kycStatus === 'Not Submitted' ? 'text-[#8B8B96]' :
+                        'text-[#FF3D71]'
+                    }`}>{selectedCreatorForView.kycStatus}</span>
                 </div>
                 <div className="p-2.5 rounded-xl bg-[#0A0A0F] border border-[#1C1C26]">
                   <span className="text-[10px] text-[#8B8B96] block">Wallet Balance</span>

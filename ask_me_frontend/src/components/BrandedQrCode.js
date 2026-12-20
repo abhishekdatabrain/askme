@@ -28,7 +28,8 @@ export default function BrandedQrCode({
     }
   }
 
-  const targetUrl = rawUrl;
+  const isDataImage = typeof rawUrl === 'string' && rawUrl.startsWith('data:image/');
+  const targetUrl = isDataImage ? null : rawUrl;
 
   useEffect(() => {
     if (!targetUrl || !qrRef.current) return;
@@ -90,7 +91,11 @@ export default function BrandedQrCode({
   return (
     <div className={`askme-qr ${className}`}>
       <div className="qr-wrapper">
-        <div ref={qrRef} />
+        {isDataImage ? (
+          <img src={rawUrl} alt={alt} className="w-[172px] h-[172px] object-contain rounded-lg" />
+        ) : (
+          <div ref={qrRef} />
+        )}
       </div>
       <div className="qr-brand">
         <span>Ask-me</span>

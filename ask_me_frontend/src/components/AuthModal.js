@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 import { API_ENDPOINTS, getMediaUrl } from '@/config/api';
 import { uploadFile } from '@/utils/fileUpload';
-import { setViewerSession, setCreatorSession } from '@/utils/cookies';
+import { setViewerSession, setCreatorSession, getActiveAuthSession } from '@/utils/cookies';
 import TruecallerAuthButton from './TruecallerAuthButton';
 import GoogleAuthProvider from './GoogleAuthProvider';
 import { useGoogleLogin } from '@react-oauth/google';
@@ -432,7 +432,7 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
             setShowTrialModal(true);
             return;
           }
-        } catch (_) {}
+        } catch (_) { }
         const errText = data.message || `Invalid or expired ${loginOtpChannel === 'sms' ? 'SMS' : 'WhatsApp'} OTP code.`;
         setErrorMsg(errText);
         toast?.error(errText, 'Verification Failed');
@@ -1344,7 +1344,15 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
     }
   };
 
-  if (!isOpen) return null;
+  const activeSession = isOpen ? getActiveAuthSession() : null;
+
+  useEffect(() => {
+    if (isOpen && activeSession && typeof onClose === 'function') {
+      onClose();
+    }
+  }, [isOpen, activeSession, onClose]);
+
+  if (!isOpen || activeSession) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-fadeIn">
@@ -1426,16 +1434,14 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
               <button
                 type="button"
                 onClick={() => handleRoleChange('viewer')}
-                className={`p-3 rounded-2xl border text-left flex items-center gap-3 transition cursor-pointer min-h-[66px] h-full ${
-                  role === 'viewer'
-                    ? 'border-2 border-[#EB1000] bg-[#FFF8F8] shadow-xs'
-                    : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50/60'
-                }`}
+                className={`p-3 rounded-2xl border text-left flex items-center gap-3 transition cursor-pointer min-h-[66px] h-full ${role === 'viewer'
+                  ? 'border-2 border-[#EB1000] bg-[#FFF8F8] shadow-xs'
+                  : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50/60'
+                  }`}
               >
                 <div
-                  className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${
-                    role === 'viewer' ? 'bg-gray-200/80 text-gray-700' : 'bg-gray-100 text-gray-500'
-                  }`}
+                  className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${role === 'viewer' ? 'bg-gray-200/80 text-gray-700' : 'bg-gray-100 text-gray-500'
+                    }`}
                 >
                   <User className="h-5 w-5" />
                 </div>
@@ -1449,11 +1455,10 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
               <button
                 type="button"
                 onClick={() => handleRoleChange('creator')}
-                className={`p-3 rounded-2xl border text-left flex items-center gap-3 transition cursor-pointer min-h-[66px] h-full ${
-                  role === 'creator'
-                    ? 'border-2 border-[#EB1000] bg-[#FFF8F8] shadow-xs'
-                    : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50/60'
-                }`}
+                className={`p-3 rounded-2xl border text-left flex items-center gap-3 transition cursor-pointer min-h-[66px] h-full ${role === 'creator'
+                  ? 'border-2 border-[#EB1000] bg-[#FFF8F8] shadow-xs'
+                  : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50/60'
+                  }`}
               >
                 <div className="h-10 w-10 rounded-xl bg-[#EB1000] text-white flex items-center justify-center shrink-0 shadow-xs">
                   <Sparkles className="h-5 w-5" />
@@ -1659,17 +1664,16 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
                           type="button"
                           onClick={handleSendRegWaOtp}
                           disabled={mobile.replace(/\D/g, '').length !== 10 || regWaLoading}
-                          className={`h-9 w-full px-1.5 sm:px-2 rounded-xl text-white text-[10.5px] sm:text-[11px] font-bold transition flex items-center justify-center gap-1.5 shadow-xs whitespace-nowrap ${
-                            mobile.replace(/\D/g, '').length !== 10
-                              ? 'bg-[#25D366] opacity-50 cursor-not-allowed'
-                              : regWaLoading && regWaChannel === 'whatsapp'
+                          className={`h-9 w-full px-1.5 sm:px-2 rounded-xl text-white text-[10.5px] sm:text-[11px] font-bold transition flex items-center justify-center gap-1.5 shadow-xs whitespace-nowrap ${mobile.replace(/\D/g, '').length !== 10
+                            ? 'bg-[#25D366] opacity-50 cursor-not-allowed'
+                            : regWaLoading && regWaChannel === 'whatsapp'
                               ? 'bg-[#25D366] opacity-80 cursor-wait'
                               : regWaLoading
-                              ? 'bg-[#25D366] opacity-60 cursor-not-allowed'
-                              : regWaChannel === 'whatsapp' && regWaStep === 'otp_sent'
-                              ? 'bg-[#25D366] ring-2 ring-[#25D366]/50 cursor-pointer'
-                              : 'bg-[#25D366] hover:bg-[#20BD5A] cursor-pointer active:scale-95'
-                          }`}
+                                ? 'bg-[#25D366] opacity-60 cursor-not-allowed'
+                                : regWaChannel === 'whatsapp' && regWaStep === 'otp_sent'
+                                  ? 'bg-[#25D366] ring-2 ring-[#25D366]/50 cursor-pointer'
+                                  : 'bg-[#25D366] hover:bg-[#20BD5A] cursor-pointer active:scale-95'
+                            }`}
                         >
                           {regWaLoading && regWaChannel === 'whatsapp' ? (
                             <>
@@ -1688,17 +1692,16 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
                           type="button"
                           onClick={handleSendRegSmsOtp}
                           disabled={mobile.replace(/\D/g, '').length !== 10 || regWaLoading}
-                          className={`h-9 w-full px-1.5 sm:px-2 rounded-xl text-white text-[10.5px] sm:text-[11px] font-bold transition flex items-center justify-center gap-1.5 shadow-xs whitespace-nowrap ${
-                            mobile.replace(/\D/g, '').length !== 10
-                              ? 'bg-gradient-to-r from-blue-600 to-indigo-600 opacity-50 cursor-not-allowed'
-                              : regWaLoading && regWaChannel === 'sms'
+                          className={`h-9 w-full px-1.5 sm:px-2 rounded-xl text-white text-[10.5px] sm:text-[11px] font-bold transition flex items-center justify-center gap-1.5 shadow-xs whitespace-nowrap ${mobile.replace(/\D/g, '').length !== 10
+                            ? 'bg-gradient-to-r from-blue-600 to-indigo-600 opacity-50 cursor-not-allowed'
+                            : regWaLoading && regWaChannel === 'sms'
                               ? 'bg-gradient-to-r from-blue-600 to-indigo-600 opacity-80 cursor-wait'
                               : regWaLoading
-                              ? 'bg-gradient-to-r from-blue-600 to-indigo-600 opacity-60 cursor-not-allowed'
-                              : regWaChannel === 'sms' && regWaStep === 'otp_sent'
-                              ? 'bg-gradient-to-r from-blue-600 to-indigo-600 ring-2 ring-blue-500/50 cursor-pointer'
-                              : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 cursor-pointer active:scale-95'
-                          }`}
+                                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 opacity-60 cursor-not-allowed'
+                                : regWaChannel === 'sms' && regWaStep === 'otp_sent'
+                                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 ring-2 ring-blue-500/50 cursor-pointer'
+                                  : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 cursor-pointer active:scale-95'
+                            }`}
                         >
                           {regWaLoading && regWaChannel === 'sms' ? (
                             <>
@@ -1718,16 +1721,14 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
                     {/* Enter OTP Field */}
                     {regWaStep === 'otp_sent' && (
                       <div
-                        className={`mt-2.5 p-3 rounded-2xl space-y-2.5 transition-all shadow-xs ${
-                          regWaChannel === 'sms'
-                            ? 'bg-blue-50/90 border border-blue-200'
-                            : 'bg-emerald-50/90 border border-emerald-200'
-                        }`}
+                        className={`mt-2.5 p-3 rounded-2xl space-y-2.5 transition-all shadow-xs ${regWaChannel === 'sms'
+                          ? 'bg-blue-50/90 border border-blue-200'
+                          : 'bg-emerald-50/90 border border-emerald-200'
+                          }`}
                       >
                         <div
-                          className={`flex items-center justify-between text-[11px] font-bold ${
-                            regWaChannel === 'sms' ? 'text-blue-900' : 'text-emerald-900'
-                          }`}
+                          className={`flex items-center justify-between text-[11px] font-bold ${regWaChannel === 'sms' ? 'text-blue-900' : 'text-emerald-900'
+                            }`}
                         >
                           <span className="truncate">Enter 6-digit {regWaChannel === 'sms' ? 'SMS' : 'WhatsApp'} OTP (+91 {mobile}):</span>
                         </div>
@@ -1738,21 +1739,19 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
                             value={regWaOtp}
                             onChange={(e) => setRegWaOtp(e.target.value.replace(/\D/g, ''))}
                             placeholder="******"
-                            className={`w-full h-9 px-3 rounded-xl border text-xs text-center font-mono font-bold tracking-widest bg-white text-gray-900 outline-none transition ${
-                              regWaChannel === 'sms'
-                                ? 'border-blue-300 focus:border-blue-600'
-                                : 'border-emerald-300 focus:border-[#25D366]'
-                            }`}
+                            className={`w-full h-9 px-3 rounded-xl border text-xs text-center font-mono font-bold tracking-widest bg-white text-gray-900 outline-none transition ${regWaChannel === 'sms'
+                              ? 'border-blue-300 focus:border-blue-600'
+                              : 'border-emerald-300 focus:border-[#25D366]'
+                              }`}
                           />
                           <button
                             type="button"
                             onClick={handleVerifyRegWaOtp}
                             disabled={regWaLoading || !regWaOtp}
-                            className={`h-9 px-3.5 rounded-xl text-white text-xs font-bold shrink-0 transition shadow-xs cursor-pointer disabled:opacity-50 ${
-                              regWaChannel === 'sms'
-                                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500'
-                                : 'bg-[#25D366] hover:bg-[#20BD5A]'
-                            }`}
+                            className={`h-9 px-3.5 rounded-xl text-white text-xs font-bold shrink-0 transition shadow-xs cursor-pointer disabled:opacity-50 ${regWaChannel === 'sms'
+                              ? 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500'
+                              : 'bg-[#25D366] hover:bg-[#20BD5A]'
+                              }`}
                           >
                             {regWaLoading ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : 'Verify'}
                           </button>
@@ -1976,14 +1975,12 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
 
                     {/* CASE 3: PHONE DETECTED & OTP SENT -> SHOW 6-DIGIT OTP BOX */}
                     {loginInputType === 'phone' && loginOtpStep === 'otp_sent' && (
-                      <div className={`p-3.5 rounded-2xl space-y-2.5 animate-fadeIn transition-all ${
-                        loginOtpChannel === 'sms'
-                          ? 'bg-blue-50/80 border border-blue-200'
-                          : 'bg-emerald-50/80 border border-emerald-200'
-                      }`}>
-                        <div className={`flex items-center justify-between text-xs font-bold ${
-                          loginOtpChannel === 'sms' ? 'text-blue-900' : 'text-emerald-900'
+                      <div className={`p-3.5 rounded-2xl space-y-2.5 animate-fadeIn transition-all ${loginOtpChannel === 'sms'
+                        ? 'bg-blue-50/80 border border-blue-200'
+                        : 'bg-emerald-50/80 border border-emerald-200'
                         }`}>
+                        <div className={`flex items-center justify-between text-xs font-bold ${loginOtpChannel === 'sms' ? 'text-blue-900' : 'text-emerald-900'
+                          }`}>
                           <span>Enter 6-digit {loginOtpChannel === 'sms' ? 'SMS' : 'WhatsApp'} OTP sent to +91 {loginInput.replace(/\D/g, '')}:</span>
                           <button
                             type="button"
@@ -2000,21 +1997,19 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
                             value={loginOtp}
                             onChange={(e) => setLoginOtp(e.target.value.replace(/\D/g, ''))}
                             placeholder="******"
-                            className={`flex-1 py-2 px-3 rounded-xl border text-sm text-center font-mono font-bold tracking-widest bg-white text-black outline-none transition ${
-                              loginOtpChannel === 'sms'
-                                ? 'border-blue-300 focus:border-blue-600'
-                                : 'border-emerald-300 focus:border-[#25D366]'
-                            }`}
+                            className={`flex-1 py-2 px-3 rounded-xl border text-sm text-center font-mono font-bold tracking-widest bg-white text-black outline-none transition ${loginOtpChannel === 'sms'
+                              ? 'border-blue-300 focus:border-blue-600'
+                              : 'border-emerald-300 focus:border-[#25D366]'
+                              }`}
                           />
                           <button
                             type="button"
                             onClick={handleVerifyLoginWaOtp}
                             disabled={loginOtpLoading || !loginOtp}
-                            className={`px-4 py-2 rounded-xl text-white text-xs font-bold shrink-0 transition shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5 ${
-                              loginOtpChannel === 'sms'
-                                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500'
-                                : 'bg-[#25D366] hover:bg-[#20BD5A]'
-                            }`}
+                            className={`px-4 py-2 rounded-xl text-white text-xs font-bold shrink-0 transition shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5 ${loginOtpChannel === 'sms'
+                              ? 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500'
+                              : 'bg-[#25D366] hover:bg-[#20BD5A]'
+                              }`}
                           >
                             {loginOtpLoading ? (
                               <RefreshCw className="h-3.5 w-3.5 animate-spin" />
@@ -2058,13 +2053,12 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
                           type="button"
                           onClick={handleSendLoginWaOtp}
                           disabled={loading || loginOtpLoading}
-                          className={`w-full py-3 px-3 rounded-2xl text-white font-black text-xs shadow-lg transition flex items-center justify-center gap-1.5 cursor-pointer ${
-                            loginOtpLoading && loginOtpChannel === 'whatsapp'
-                              ? 'bg-[#25D366] opacity-80 cursor-wait'
-                              : loginOtpLoading
+                          className={`w-full py-3 px-3 rounded-2xl text-white font-black text-xs shadow-lg transition flex items-center justify-center gap-1.5 cursor-pointer ${loginOtpLoading && loginOtpChannel === 'whatsapp'
+                            ? 'bg-[#25D366] opacity-80 cursor-wait'
+                            : loginOtpLoading
                               ? 'bg-[#25D366] opacity-60 cursor-not-allowed'
                               : 'bg-[#25D366] hover:bg-[#20BD5A] shadow-[#25D366]/25'
-                          }`}
+                            }`}
                         >
                           {loginOtpLoading && loginOtpChannel === 'whatsapp' ? (
                             <>
@@ -2082,13 +2076,12 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
                           type="button"
                           onClick={handleSendLoginSmsOtp}
                           disabled={loading || loginOtpLoading}
-                          className={`w-full py-3 px-3 rounded-2xl text-white font-black text-xs shadow-lg transition flex items-center justify-center gap-1.5 cursor-pointer ${
-                            loginOtpLoading && loginOtpChannel === 'sms'
-                              ? 'bg-gradient-to-r from-blue-600 to-indigo-600 opacity-80 cursor-wait'
-                              : loginOtpLoading
+                          className={`w-full py-3 px-3 rounded-2xl text-white font-black text-xs shadow-lg transition flex items-center justify-center gap-1.5 cursor-pointer ${loginOtpLoading && loginOtpChannel === 'sms'
+                            ? 'bg-gradient-to-r from-blue-600 to-indigo-600 opacity-80 cursor-wait'
+                            : loginOtpLoading
                               ? 'bg-gradient-to-r from-blue-600 to-indigo-600 opacity-60 cursor-not-allowed'
                               : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 shadow-blue-600/25'
-                          }`}
+                            }`}
                         >
                           {loginOtpLoading && loginOtpChannel === 'sms' ? (
                             <>
@@ -2126,17 +2119,17 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
                                 <ArrowRight className="h-4 w-4" />
                               </>
                             ) : (
-                            <>
-                              <span>Sign In as {role === 'viewer' ? 'Viewer' : 'Creator'}</span>
-                              <ArrowRight className="h-4 w-4" />
-                            </>
-                          )}
-                        </>
-                      )}
-                    </button>
-                  )}
-                </div>
-              ) : (
+                              <>
+                                <span>Sign In as {role === 'viewer' ? 'Viewer' : 'Creator'}</span>
+                                <ArrowRight className="h-4 w-4" />
+                              </>
+                            )}
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
+                ) : (
                   <>
                     {/* VIEWER REGISTER MODE FORM FIELDS */}
                     <div>
@@ -2292,15 +2285,14 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
                             type="button"
                             onClick={handleSendRegWaOtp}
                             disabled={regWaLoading}
-                            className={`w-full py-2 px-2.5 rounded-xl text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm cursor-pointer ${
-                              regWaLoading && regWaChannel === 'whatsapp'
-                                ? 'bg-[#25D366] opacity-80 cursor-wait'
-                                : regWaLoading
+                            className={`w-full py-2 px-2.5 rounded-xl text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm cursor-pointer ${regWaLoading && regWaChannel === 'whatsapp'
+                              ? 'bg-[#25D366] opacity-80 cursor-wait'
+                              : regWaLoading
                                 ? 'bg-[#25D366] opacity-60 cursor-not-allowed'
                                 : regWaChannel === 'whatsapp' && regWaStep === 'otp_sent'
-                                ? 'bg-[#25D366] ring-2 ring-[#25D366]/50'
-                                : 'bg-[#25D366] hover:bg-[#20BD5A]'
-                            }`}
+                                  ? 'bg-[#25D366] ring-2 ring-[#25D366]/50'
+                                  : 'bg-[#25D366] hover:bg-[#20BD5A]'
+                              }`}
                           >
                             {regWaLoading && regWaChannel === 'whatsapp' ? (
                               <>
@@ -2318,15 +2310,14 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
                             type="button"
                             onClick={handleSendRegSmsOtp}
                             disabled={regWaLoading}
-                            className={`w-full py-2 px-2.5 rounded-xl text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm cursor-pointer ${
-                              regWaLoading && regWaChannel === 'sms'
-                                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 opacity-80 cursor-wait'
-                                : regWaLoading
+                            className={`w-full py-2 px-2.5 rounded-xl text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm cursor-pointer ${regWaLoading && regWaChannel === 'sms'
+                              ? 'bg-gradient-to-r from-blue-600 to-indigo-600 opacity-80 cursor-wait'
+                              : regWaLoading
                                 ? 'bg-gradient-to-r from-blue-600 to-indigo-600 opacity-60 cursor-not-allowed'
                                 : regWaChannel === 'sms' && regWaStep === 'otp_sent'
-                                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 ring-2 ring-blue-500/50'
-                                : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500'
-                            }`}
+                                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 ring-2 ring-blue-500/50'
+                                  : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500'
+                              }`}
                           >
                             {regWaLoading && regWaChannel === 'sms' ? (
                               <>
@@ -2345,14 +2336,12 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
 
                       {/* Enter OTP Field */}
                       {regWaStep === 'otp_sent' && (
-                        <div className={`mt-2 p-2.5 rounded-2xl space-y-2 transition-all ${
-                          regWaChannel === 'sms'
-                            ? 'bg-blue-50/80 border border-blue-200'
-                            : 'bg-emerald-50/80 border border-emerald-200'
-                        }`}>
-                          <div className={`flex items-center justify-between text-[11px] font-bold ${
-                            regWaChannel === 'sms' ? 'text-blue-900' : 'text-emerald-900'
+                        <div className={`mt-2 p-2.5 rounded-2xl space-y-2 transition-all ${regWaChannel === 'sms'
+                          ? 'bg-blue-50/80 border border-blue-200'
+                          : 'bg-emerald-50/80 border border-emerald-200'
                           }`}>
+                          <div className={`flex items-center justify-between text-[11px] font-bold ${regWaChannel === 'sms' ? 'text-blue-900' : 'text-emerald-900'
+                            }`}>
                             <span>Enter 6-digit {regWaChannel === 'sms' ? 'SMS' : 'WhatsApp'} OTP (+91 {mobile}):</span>
                           </div>
                           <div className="flex items-center gap-2">
@@ -2362,21 +2351,19 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
                               value={regWaOtp}
                               onChange={(e) => setRegWaOtp(e.target.value.replace(/\D/g, ''))}
                               placeholder="******"
-                              className={`w-full py-1.5 px-3 rounded-xl border text-xs text-center font-mono font-bold tracking-widest bg-white text-black outline-none transition ${
-                                regWaChannel === 'sms'
-                                  ? 'border-blue-300 focus:border-blue-600'
-                                  : 'border-emerald-300 focus:border-[#25D366]'
-                              }`}
+                              className={`w-full py-1.5 px-3 rounded-xl border text-xs text-center font-mono font-bold tracking-widest bg-white text-black outline-none transition ${regWaChannel === 'sms'
+                                ? 'border-blue-300 focus:border-blue-600'
+                                : 'border-emerald-300 focus:border-[#25D366]'
+                                }`}
                             />
                             <button
                               type="button"
                               onClick={handleVerifyRegWaOtp}
                               disabled={regWaLoading || !regWaOtp}
-                              className={`px-3.5 py-1.5 rounded-xl text-white text-xs font-bold shrink-0 transition shadow-xs cursor-pointer disabled:opacity-50 ${
-                                regWaChannel === 'sms'
-                                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500'
-                                  : 'bg-[#25D366] hover:bg-[#20BD5A]'
-                              }`}
+                              className={`px-3.5 py-1.5 rounded-xl text-white text-xs font-bold shrink-0 transition shadow-xs cursor-pointer disabled:opacity-50 ${regWaChannel === 'sms'
+                                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500'
+                                : 'bg-[#25D366] hover:bg-[#20BD5A]'
+                                }`}
                             >
                               {regWaLoading ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : 'Verify'}
                             </button>

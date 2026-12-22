@@ -38,7 +38,7 @@ import {
 } from 'lucide-react';
 import { API_ENDPOINTS, getMediaUrl } from '@/config/api';
 import { uploadFile } from '@/utils/fileUpload';
-import { getCreatorToken, getCreatorUser, clearCreatorSession } from '@/utils/cookies';
+import { getCreatorToken, getCreatorUser, setCreatorSession, clearCreatorSession } from '@/utils/cookies';
 import { usePayoutCalculator } from '@/utils/payoutCalculator';
 
 export default function CreatorKycPage() {
@@ -692,7 +692,14 @@ export default function CreatorKycPage() {
                 if (res.ok && data.status === 'success' && data.data) {
                     const kycInfo = data.data;
                     const status = (kycInfo.kycStatus || '').toLowerCase();
+                    const acctStatus = String(kycInfo.accountStatus || user?.status || '').toLowerCase();
                     setSubmittedKycResult(kycInfo);
+
+                    if (status === 'approved' && acctStatus === 'active') {
+                        setCreatorSession(savedToken, { ...user, kycStatus: 'approved', status: 'active' });
+                        router.replace('/creators/dashboard');
+                        return;
+                    }
 
                     if (status === 'approved') {
                         setFlowState('kyc_approved');
@@ -1201,13 +1208,49 @@ export default function CreatorKycPage() {
                                 <CheckCircle2 className="h-8 w-8" />
                             </div>
 
-
                             <div>
-
-
                                 <h2 className={`font-heading font-black text-2xl mt-2 ${theme === 'light' ? 'text-[#1A1D20]' : 'text-white'
                                     }`}>
-                                    Your Application is Under Review                                </h2>
+                                    KYC Verification Approved
+                                </h2>
+
+                                <p className={`text-sm mt-1 ${theme === 'light' ? 'text-[#6C757D]' : 'text-[#8B8B96]'
+                                    }`}>
+                                    Your identity and KYC verification has been approved. You can proceed to your Creator Dashboard once your account is active.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="pt-2">
+                            <Link
+                                href="/creators/dashboard"
+                                className="px-6 py-3 rounded-xl bg-gradient-to-r from-[#EB1000] to-[#CC0E00] text-white font-extrabold text-xs shadow-lg shadow-[#EB1000]/30 hover:opacity-95 transition inline-flex items-center gap-2"
+                            >
+                                <ShieldCheck className="h-4 w-4" />
+                                Go to Creator Dashboard
+                            </Link>
+                        </div>
+                    </div>
+
+                ) : flowState === 'manual_review' ? (
+                    /* --- MANUAL REVIEW SCREEN --- */
+                    <div className={`p-8 rounded-3xl border shadow-2xl space-y-6 animate-scale-up ${theme === 'light'
+                        ? 'bg-white border-[#FFD60A]/40'
+                        : 'bg-[#13131A] border-[#FFD60A]/30'
+                        }`}>
+                        <div className={`flex items-center gap-4 border-b pb-6 ${theme === 'light'
+                            ? 'border-[#E9ECEF]'
+                            : 'border-[#1C1C26]'
+                            }`}>
+                            <div className="p-3.5 rounded-2xl bg-[#FFD60A]/10 text-[#FFD60A] border border-[#FFD60A]/30 shrink-0">
+                                <Clock className="h-8 w-8" />
+                            </div>
+
+                            <div>
+                                <h2 className={`font-heading font-black text-2xl mt-2 ${theme === 'light' ? 'text-[#1A1D20]' : 'text-white'
+                                    }`}>
+                                    Your Application is Under Review
+                                </h2>
 
                                 <p className={`text-sm mt-1 ${theme === 'light' ? 'text-[#6C757D]' : 'text-[#8B8B96]'
                                     }`}>
@@ -1217,19 +1260,6 @@ export default function CreatorKycPage() {
                                 </p>
                             </div>
                         </div>
-
-
-
-                        {/* <div className="pt-2">
-    <Link
-        href="/creators/dashboard"
-        className="px-6 py-3 rounded-xl bg-gradient-to-r from-[#00F5D4] to-[#00B4D8] text-black font-extrabold text-xs shadow-md hover:opacity-95 transition inline-flex items-center gap-2"
-    >
-        <ShieldCheck className="h-4 w-4" />
-        Go to Creator Dashboard
-    </Link>
-</div> */}
-
                     </div>
 
                 ) :
@@ -1252,10 +1282,7 @@ export default function CreatorKycPage() {
                                                 <span className="h-2 w-2 rounded-full bg-[#FFD60A] animate-pulse" />
                                                 KYC APPLICATION UNDER REVIEW
                                             </span>
-                                            <span className={`text-xs font-mono px-2.5 py-0.5 rounded-md border ${theme === 'light' ? 'bg-[#F8F9FA] border-[#DEE2E6] text-[#6C757D]' : 'bg-[#181824] border-[#262636] text-[#8B8B96]'
-                                                }`}>
-                                                ID: #{submittedKycResult?.id || creatorUser?.id || '8839'}
-                                            </span>
+                                           
                                         </div>
 
                                         <h2 className={`font-heading font-black text-2xl sm:text-3xl tracking-tight ${theme === 'light' ? 'text-[#1A1D20]' : 'text-white'
@@ -1292,7 +1319,7 @@ export default function CreatorKycPage() {
                                     </div>
                                     <div>
                                         <span className="text-[10px] font-bold text-[#00E676] uppercase tracking-wider block">Completed</span>
-                                        <h4 className={`text-xs font-bold ${theme === 'light' ? 'text-[#1A1D20]' : 'text-white'}`}>1. Cashfree e-KYC Verified</h4>
+                                        <h4 className={`text-xs font-bold ${theme === 'light' ? 'text-[#1A1D20]' : 'text-white'}`}>1. DigiLocker e-KYC Verified</h4>
                                         <p className="text-[11px] text-[#8B8B96]">PAN & Aadhaar match passed</p>
                                     </div>
                                 </div>

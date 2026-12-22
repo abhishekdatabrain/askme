@@ -135,19 +135,6 @@ export default function AdminDashboardPage() {
                     accent="teal"
                 />
             </section>
-
-            {/* Simple Admin Footer */}
-            <footer className="border-t border-[#1C1C26] pt-6 pb-6 text-xs text-[#8B8B96] flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div className="flex items-center gap-2">
-                    <div className="h-6 w-6 rounded-lg bg-brand-gradient flex items-center justify-center text-white font-bold text-xs shadow-sm">
-                        a
-                    </div>
-                    <span className="font-bold text-white">AskMe Admin</span>
-                    <span className="text-[#8B8B96]/40">•</span>
-                    <span>© {new Date().getFullYear()} AskMe. All rights reserved.</span>
-                </div>
-               
-            </footer>
         </div>
     );
 }

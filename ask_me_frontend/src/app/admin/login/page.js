@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Mail, Lock, Eye, EyeOff, ShieldCheck, AlertCircle, Phone, KeyRound, MessageSquare, RotateCcw } from 'lucide-react';
 import { API_ENDPOINTS } from '@/config/api';
 import { useToast } from '@/context/ToastContext';
@@ -9,7 +10,12 @@ import { setAdminSession } from '@/utils/cookies';
 import Logo from '@/components/Logo';
 
 export default function LoginPage() {
+  const router = useRouter();
   const { toast } = useToast();
+
+  useEffect(() => {
+    router.prefetch('/admin/dashboard');
+  }, [router]);
   const [identity, setIdentity] = useState('');
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
@@ -129,9 +135,7 @@ export default function LoginPage() {
         setAdminSession(validToken, user);
         setIsSubmitted(true);
         toast.success('WhatsApp Authentication Successful! Redirecting to Control Room...', 'Login Success');
-        setTimeout(() => {
-          window.location.href = '/admin/dashboard';
-        }, 500);
+        router.replace('/admin/dashboard');
       } else {
         const msg = data.message || data.error || 'Invalid OTP code. Please check your WhatsApp and try again.';
         setErrorMsg(msg);
@@ -179,9 +183,7 @@ export default function LoginPage() {
         setAdminSession(validToken, user);
         setIsSubmitted(true);
         toast.success('Admin Sign In Successful! Redirecting to Control Room...', 'Login Success');
-        setTimeout(() => {
-          window.location.href = '/admin/dashboard';
-        }, 500);
+        router.replace('/admin/dashboard');
       } else {
         const msg = data.message || data.error || 'Invalid email or password.';
         setErrorMsg(msg);
@@ -206,12 +208,10 @@ export default function LoginPage() {
               <div className="h-9 w-9 rounded-xl bg-brand-gradient flex items-center justify-center text-white font-black text-xl shadow-md glow-teal">
                 <Logo />
               </div>
-              <span className="font-heading font-black text-2xl text-white">AskMe</span>
+              <span className="font-heading font-black text-2xl text-white">Ask-Me<span className="text-[#EB1000]">.Live</span></span>
             </div>
             <h2 className="font-heading font-bold text-lg text-white">Admin Sign In</h2>
-            <p className="text-xs text-[#8B8B96]">
-              Sign in to manage live AskMe broadcasts, creators, payouts, and platform operations.
-            </p>
+            
           </div>
 
           {errorMsg && (

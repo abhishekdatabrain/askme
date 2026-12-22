@@ -69,7 +69,7 @@ export default function CreatorSessionHistoryPage() {
   const fetchSessionHistory = async (uId, token, targetPage = 1, search = searchQuery, start = startDate, end = endDate) => {
     try {
       setIsLoading(true);
-      let url = `${API_ENDPOINTS.CREATORS.LIVE_SESSIONS}?creatorId=${uId}&page=${targetPage}&limit=10`;
+      let url = `${API_ENDPOINTS.CREATORS.LIVE_SESSIONS}?creatorId=${uId}&status=closed&page=${targetPage}&limit=10`;
       if (search && search.trim()) {
         url += `&search=${encodeURIComponent(search.trim())}`;
       }
@@ -283,10 +283,9 @@ export default function CreatorSessionHistoryPage() {
                           {s.title}
                         </h4>
                         <div className="flex items-center gap-3 text-[11px] text-[#A0A0B2] mt-1 flex-wrap">
-                          <span className="font-extrabold text-[#EB1000]">{s.category || 'General'}</span>
+                          <span className="font-extrabold text-[#EB1000]">{s.category || ''}</span>
                           <span>•</span>
-                          <span>{s.streamingPlatform || 'YouTube Live'}</span>
-                          <span>•</span>
+                          <span>{s.streamingPlatform || ''}</span>
                           <span className="flex items-center gap-1 font-medium">
                             <Clock className="h-3 w-3" /> {new Date(s.createdAt || s.startedAt).toLocaleDateString()}
                           </span>

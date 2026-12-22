@@ -295,20 +295,20 @@ export default function ViewerPastStreamsPage() {
                     <div className="flex items-center gap-3.5 min-w-0">
                       <img
                         src={s.creator?.avatar || s.thumbnailUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80'}
-                        alt={s.creator?.fullName || 'Creator'}
+                        alt={s.creator?.fullName || ''}
                         className="h-12 w-12 rounded-full border-2 border-[#EB1000]/40 object-cover shrink-0"
                       />
 
                       <div className="space-y-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <h4 className={`font-bold text-sm truncate ${theme === 'light' ? 'text-[#0F172A]' : 'text-white'}`}>
-                            {s.creator?.fullName || 'Creator'}
+                            {s.creator?.fullName || ''}
                           </h4>
-                          {s.creator?.username && (
+                          {/* {s.creator?.username && (
                             <span className={`text-[11px] font-mono ${theme === 'light' ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>
                               {s.creator.username}
                             </span>
-                          )}
+                          )} */}
                           {s.category && (
                             <span className="px-2 py-0.5 rounded-md bg-[#EB1000]/10 text-[#EB1000] text-[10px] font-bold border border-[#EB1000]/20">
                               {s.category}

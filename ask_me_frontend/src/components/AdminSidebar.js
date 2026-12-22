@@ -301,7 +301,7 @@ export default function AdminSidebar({ activeTab: propsActiveTab, setActiveTab, 
   };
 
   return (
-    <aside className={`w-64 shrink-0 border-r p-4 flex flex-col justify-between hidden md:flex sticky top-[61px] h-[calc(100vh-61px)] self-start overflow-y-auto custom-scrollbar transition-colors ${theme === 'light'
+    <aside className={`w-64 shrink-0 border-r p-4 flex flex-col justify-between hidden md:flex h-full overflow-y-auto custom-scrollbar transition-colors ${theme === 'light'
       ? 'bg-white border-[#E9ECEF] text-[#212529]'
       : 'bg-[#0A0A0F] border-[#1C1C26] text-[#F5F5F7]'
       }`}>
@@ -438,7 +438,7 @@ export default function AdminSidebar({ activeTab: propsActiveTab, setActiveTab, 
 
         <div className={`flex items-center gap-2 text-[11px] ${theme === 'light' ? 'text-[#6C757D]' : 'text-[#8B8B96]'}`}>
           <Lock className="h-3 w-3 text-[#EB1000]" />
-          <span>AskMe Platform</span>
+          <span>Ask-Me.Live Platform</span>
         </div>
         <span className={`text-[10px] ${theme === 'light' ? 'text-[#6C757D]/70' : 'text-[#8B8B96]/60'}`}>Lake View City, Pune 411047</span>
       </div>

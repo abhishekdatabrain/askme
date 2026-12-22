@@ -78,7 +78,7 @@ const register = async (req, res, next) => {
     }
     const passwordHash = await bcrypt.hash(
       password,
-      12
+      10
     );
     // 2. Dynamic DB create: Insert record into "Abhishek".users (Password automatically hashed via bcrypt hook)
     const admin = await Admin.create({

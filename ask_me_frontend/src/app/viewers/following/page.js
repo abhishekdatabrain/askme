@@ -508,7 +508,7 @@ export default function ViewerFollowingPage() {
                           <span className={`px-3 py-1 rounded-full text-xs font-bold border shrink-0 ${
                             theme === 'light' ? 'bg-[#F1F3F5] text-[#495057] border-[#DEE2E6]' : 'bg-[#1C1C26] text-[#8B8B96] border-[#2A2A3A]'
                           }`}>
-                            {creator.category || creator.session?.category || 'General Q&A'}
+                            {creator.bio || creator.session?.category || ''}
                           </span>
                         </div>
 
@@ -517,7 +517,7 @@ export default function ViewerFollowingPage() {
                         }`}>
                           {/* Avatar & Name Info */}
                           <Link
-                            href={`/creator/${creator.cleanUsername}`}
+                            href={`/creator/${creator.creatorId}`}
                             className="flex items-center gap-3 min-w-0 group hover:opacity-90 transition cursor-pointer"
                             title={`View ${creator.fullName}'s Profile`}
                           >
@@ -541,11 +541,11 @@ export default function ViewerFollowingPage() {
                               }`}>
                                 {creator.fullName}
                               </h4>
-                              <p className={`text-xs font-mono truncate mt-0.5 ${
+                              {/* <p className={`text-xs font-mono truncate mt-0.5 ${
                                 theme === 'light' ? 'text-[#6C757D]' : 'text-[#8B8B96]'
                               }`}>
                                 {creator.username}
-                              </p>
+                              </p> */}
                             </div>
                           </Link>
 

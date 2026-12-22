@@ -203,7 +203,7 @@ export default function CreatorPublicProfilePage({ params: paramsPromise }) {
     return (
       <div className="min-h-screen bg-[#0A0A0F] text-white flex flex-col justify-center items-center p-6 text-center space-y-4 font-sans">
         <div className="p-6 rounded-3xl bg-[#13131A] border border-[#1C1C26] space-y-4 max-w-md mx-auto shadow-2xl">
-          <div className="h-16 w-16 rounded-2xl bg-[#FF3D71]/10 text-[#FF3D71] flex items-center justify-center mx-auto border border-[#FF3D71]/20">
+          <div className="h-16 w-16 rounded-2xl bg-[#EB1000]/10 text-[#EB1000] flex items-center justify-center mx-auto border border-[#EB1000]/20">
             <User className="h-8 w-8" />
           </div>
           <h2 className="font-heading font-black text-2xl text-white">Creator Not Found</h2>
@@ -250,15 +250,15 @@ export default function CreatorPublicProfilePage({ params: paramsPromise }) {
                   </h1>
                   <ShieldCheck className="h-6 w-6 text-[#10B981] shrink-0" title="Verified Creator" />
                   {creator.isLive && (
-                    <span className="ml-1 px-2.5 py-0.5 rounded-full bg-[#FF3D71] text-white text-[10px] font-black uppercase tracking-wider animate-pulse">
+                    <span className="ml-1 px-2.5 py-0.5 rounded-full bg-[#EB1000] text-white text-[10px] font-black uppercase tracking-wider animate-pulse shadow-sm shadow-[#EB1000]/40">
                       ● LIVE NOW
                     </span>
                   )}
                 </div>
 
-                <p className="text-xs font-mono font-bold text-[#FF4D4D]">
+                {/* <p className="text-xs font-mono font-bold text-[#EB1000]">
                   @{String(creator.username || '').replace(/^@+/, '')}
-                </p>
+                </p> */}
 
                 <div className="flex flex-wrap items-center gap-2.5 text-xs text-[#8B8B96] pt-1">
                   {/* <span className="px-3 py-1 rounded-full bg-[#0A0A0F] border border-[#1C1C26] font-bold text-white flex items-center gap-1.5">
@@ -312,7 +312,7 @@ export default function CreatorPublicProfilePage({ params: paramsPromise }) {
                   </>
                 ) : (
                   <>
-                    <Share2 className="h-4 w-4 text-[#FF3D71]" />
+                    <Share2 className="h-4 w-4 text-[#EB1000]" />
                     <span>Share Profile</span>
                   </>
                 )}
@@ -366,14 +366,14 @@ export default function CreatorPublicProfilePage({ params: paramsPromise }) {
 
         {/* 3. ACTIVE LIVE SESSION CALLOUT BANNER */}
         {creator.isLive && creator.activeSession && (
-          <div className="p-6 rounded-3xl bg-[#13131A] border-2 border-[#FF3D71]/60 shadow-2xl glow-live space-y-4 relative overflow-hidden">
+          <div className="p-6 rounded-3xl bg-[#13131A] border-2 border-[#EB1000]/60 shadow-[0_0_30px_rgba(235,16,0,0.18)] space-y-4 relative overflow-hidden">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-[#1C1C26] pb-4">
               <div className="flex items-center gap-3">
-                <div className="p-3.5 rounded-2xl bg-[#FF3D71]/15 text-[#FF3D71] border border-[#FF3D71]/30 animate-pulse">
+                <div className="p-3.5 rounded-2xl bg-[#EB1000]/15 text-[#EB1000] border border-[#EB1000]/30 animate-pulse">
                   <Radio className="h-6 w-6" />
                 </div>
                 <div>
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#FF3D71] text-white text-[10px] font-black uppercase tracking-wider">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#EB1000] text-white text-[10px] font-black uppercase tracking-wider shadow-sm shadow-[#EB1000]/40">
                     ● BROADCASTING LIVE NOW
                   </span>
                   <h3 className="font-heading font-extrabold text-lg text-white mt-1">

@@ -34,6 +34,15 @@ const createLiveSessionService = async (creatorId, data) => {
     throw err;
   }
 
+  const creatorProfile = await CreatorProfile.findOne({
+    where: { creator_id: creatorId },
+    attributes: ["bio"],
+  });
+  const resolvedCategory =
+    category && String(category).trim()
+      ? String(category).trim()
+      : String(creatorProfile?.bio || "").trim();
+
   const durationNum = Number(durationHours);
   const startedAt = new Date();
   // const endsAt = new Date(startedAt.getTime() + Math.max(durationNum, 5) * 3600 * 1000);
@@ -61,7 +70,7 @@ const createLiveSessionService = async (creatorId, data) => {
         creator_id: creatorId,
         session_code: sessionCode,
         title: title.trim(),
-        category: category || "",
+        category: resolvedCategory,
         description: description || "",
         thumbnail_url: thumbnailUrl || "",
         stream_url: streamUrl || "",
@@ -231,6 +240,12 @@ const getLiveSessionsService = async (creatorId, queryParams = {}) => {
     });
   }
 
+  const creatorProfile = await CreatorProfile.findOne({
+    where: { creator_id: creatorId },
+    attributes: ["bio"],
+  });
+  const profileCategory = String(creatorProfile?.bio || "").trim();
+
   const origin = process.env.FRONTEND_URL || "http://localhost:3000";
   const now = new Date();
 
@@ -257,7 +272,10 @@ const getLiveSessionsService = async (creatorId, queryParams = {}) => {
       id: s.id,
       sessionCode: s.session_code,
       title: s.title,
-      category: s.category,
+      category:
+        profileCategory && (!s.category || s.category === "Gaming & Esports")
+          ? profileCategory
+          : s.category || profileCategory || "",
       description: s.description,
       thumbnailUrl: s.thumbnail_url,
       streamUrl: s.stream_url,

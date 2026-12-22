@@ -40,7 +40,8 @@ const CATEGORIES = [
   'Music',
   'Business',
   'Fitness',
-  'Entertainment'
+  'Entertainment',
+  'Politics'
 ];
 
 function LiveSessionsContent() {
@@ -442,7 +443,7 @@ function LiveSessionsContent() {
                       {/* 2. CREATOR PROFILE ROW */}
                       <div className="flex items-center justify-between gap-3">
                         <Link
-                          href={`/creator/${creator.cleanUsername}`}
+                          href={`/creator/${creator.creatorId}`}
                           className="flex items-center gap-3.5 min-w-0 group/creator cursor-pointer"
                           title={`View ${creator.fullName}'s Profile`}
                         >

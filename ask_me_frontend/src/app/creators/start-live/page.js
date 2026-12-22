@@ -34,10 +34,10 @@ export default function CreatorStartLivePage() {
   const [theme, setTheme] = useState('dark');
 
   const [form, setForm] = useState({
-    title: 'Gaming & Q&A Live Session',
-    category: 'Gaming & Esports',
+    title: '',
+    category: '',
     thumbnail: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=600&q=80',
-    streamingPlatform: 'YouTube Live',
+    streamingPlatform: '',
     streamUrl: '',
     durationHours: '',
     // goalAmount: 5000,

@@ -397,18 +397,12 @@ export default function ViewerProfilePage() {
       return;
     }
 
-    if (usernameStatus.available === false) {
-      toast.error(usernameStatus.message || 'Please choose a valid and available username.', 'Username Error');
-      return;
-    }
-
     try {
       setIsSaving(true);
       const token = getViewerToken();
 
       const payload = {
         fullName: formData.fullName.trim(),
-        username: formData.username ? formData.username.trim() : null,
         bio: formData.bio ? formData.bio.trim() : '',
         country: formData.country,
         avatar: formData.avatar || null,
@@ -1026,7 +1020,7 @@ export default function ViewerProfilePage() {
                   </h3>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4">
                   {/* Full Name */}
                   <div className="space-y-1.5">
                     <label className="text-xs font-extrabold uppercase tracking-wider text-[#8B8B96]">
@@ -1042,53 +1036,6 @@ export default function ViewerProfilePage() {
                         isDark ? 'bg-[#141420] border-[#1F1F30] text-white' : 'bg-[#F8FAFC] border-[#CBD5E1] text-[#0F172A]'
                       }`}
                     />
-                  </div>
-
-                  {/* Username */}
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs font-extrabold uppercase tracking-wider text-[#8B8B96]">
-                        Unique Username
-                      </label>
-                      {usernameStatus.checking && (
-                        <span className="text-[10px] text-amber-400 flex items-center gap-1 font-bold">
-                          <Loader2 className="h-2.5 w-2.5 animate-spin" /> Checking...
-                        </span>
-                      )}
-                      {!usernameStatus.checking && usernameStatus.available === true && (
-                        <span className="text-[10px] text-emerald-400 flex items-center gap-1 font-bold">
-                          <Check className="h-3 w-3" /> Available
-                        </span>
-                      )}
-                      {!usernameStatus.checking && usernameStatus.available === false && (
-                        <span className="text-[10px] text-[#EB1000] flex items-center gap-1 font-bold">
-                          <AlertCircle className="h-3 w-3" /> Taken
-                        </span>
-                      )}
-                    </div>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#8B8B96]">
-                        <AtSign className="h-4 w-4" />
-                      </div>
-                      <input
-                        type="text"
-                        value={formData.username}
-                        onChange={(e) => handleUsernameChange(e.target.value)}
-                        placeholder="your_handle"
-                        className={`w-full pl-9 pr-4 py-2.5 rounded-xl border text-sm font-semibold transition outline-none ${
-                          usernameStatus.available === false
-                            ? 'border-[#EB1000] bg-[#EB1000]/5 text-[#EB1000]'
-                            : usernameStatus.available === true
-                              ? 'border-emerald-500/50 focus:border-emerald-500'
-                              : isDark
-                                ? 'bg-[#141420] border-[#1F1F30] text-white focus:border-[#EB1000]'
-                                : 'bg-[#F8FAFC] border-[#CBD5E1] text-[#0F172A] focus:border-[#EB1000]'
-                        }`}
-                      />
-                    </div>
-                    <p className="text-[10px] text-[#8B8B96]">
-                      3-30 letters, numbers, underscores or periods.
-                    </p>
                   </div>
                 </div>
 

@@ -37,7 +37,10 @@ export default function CreatorCard({
     if (onOpenYoutube) {
       onOpenYoutube(creator);
     } else {
-      const ytUrl = creator.youtubeUrl || "";
+      const ytSocialUrl = Array.isArray(creator.socialLinks)
+        ? creator.socialLinks.find((s) => String(s.platform || '').toLowerCase().includes('youtube'))?.url
+        : '';
+      const ytUrl = creator.youtubeUrl || ytSocialUrl || (cleanUsername ? `https://youtube.com/@${cleanUsername}` : 'https://youtube.com');
       window.open(ytUrl, '_blank', 'noopener,noreferrer');
     }
   };
@@ -73,7 +76,7 @@ export default function CreatorCard({
           <div className="absolute top-3 left-3">
             {isLive ? (
               <span className="px-3 py-1 rounded-full bg-[#EB1000] text-white text-[10px] font-extrabold flex items-center gap-1.5 uppercase tracking-wider shadow-md">
-                <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse"></span> LIVE ASKME
+                <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse"></span> LIVE
               </span>
             ) : (
               <span className="px-3 py-1 rounded-full bg-black/70 text-[#8E8E9F] text-[10px] font-bold border border-white/10">

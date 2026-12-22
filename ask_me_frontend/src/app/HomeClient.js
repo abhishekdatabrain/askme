@@ -330,6 +330,8 @@ export default function Home() {
               bio: item.bio || item.session?.description || 'Tech reviews, startup breakdowns, and live gadget Q&A.',
               isLive: !!(item.isLive || item.session?.status === 'active'),
               isVip: item.vipMembershipEnabled !== false,
+              youtubeUrl: item.youtubeUrl || item.socialLinks?.find((s) => String(s.platform || '').toLowerCase().includes('youtube'))?.url || '',
+              socialLinks: item.socialLinks || [],
             };
           });
 

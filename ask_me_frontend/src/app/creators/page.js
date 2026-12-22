@@ -33,11 +33,15 @@ import {
 const CATEGORY_OPTIONS = [
   'All',
   'Gaming',
-  'Technology',
-  'Crypto & Web3',
+  'Tech',
+  'News',
   'Business',
   'Music',
-  'Lifestyle',
+  'Education',
+  'Comedy',
+  'Fitness',
+  'Entertainment',
+  'Politics',
 ];
 
 export default function AllCreatorsPage() {
@@ -123,16 +127,16 @@ export default function AllCreatorsPage() {
             cleanUsername: cleanUser,
             avatar: avatarUrl ? getMediaUrl(avatarUrl) : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
             banner: bannerUrl ? getMediaUrl(bannerUrl) : 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=800&q=80',
-            category: item.category || item.session?.category || 'Technology',
+            category: item.category || item.session?.category || '',
             platform: item.session?.platform?.toLowerCase() || item.platform || 'youtube',
             minFee: item.minFee || item.session?.minDonationAmount || 100,
             subscribers: subsFormatted,
             rating: item.rating || 4.85,
             answeredCount: String(item.answeredCount || 0),
-            bio: item.bio || item.session?.description || 'Ask me anything live on stream or offline.',
+            bio: item.bio || item.session?.description || '',
             isLive: !!(item.isLive || item.session?.status === 'active'),
             isVip: item.vipMembershipEnabled !== false,
-            youtubeUrl: item.youtubeUrl || `https://youtube.com/@${cleanUser}`,
+            youtubeUrl: item.youtubeUrl || ``,
             sessionCode: sessionCode
           };
         });
@@ -379,7 +383,7 @@ export default function AllCreatorsPage() {
               onClick={() => fetchBackendCreators(1, false)}
               className="text-[#8E8E9F] hover:text-white flex items-center gap-1 cursor-pointer transition-colors"
             >
-              <RefreshCw className="h-3.5 w-3.5" /> Refresh Database
+              <RefreshCw className="h-3.5 w-3.5" /> Refresh
             </button>
           </div>
 

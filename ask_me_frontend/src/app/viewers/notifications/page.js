@@ -5,7 +5,7 @@ import Link from 'next/link';
 import ViewerSidebar from '@/components/ViewerSidebar';
 import SplashLoader from '@/components/SplashLoader';
 import { API_ENDPOINTS, getMediaUrl } from '@/config/api';
-import { getViewerToken, getCookie } from '@/utils/cookies';
+import { getViewerToken, getViewerUser, getCookie } from '@/utils/cookies';
 
 const formatDateTime = (dateVal) => {
   if (!dateVal) {
@@ -79,10 +79,42 @@ export default function ViewerNotificationsPage() {
     fetchNotificationsData();
   }, []);
 
+  const getStorageKeys = () => {
+    const viewer = getViewerUser();
+    const uid = viewer?.id ? String(viewer.id) : 'guest';
+    return {
+      readKey: `askme_viewer_read_notifs_${uid}`,
+      dismissedKey: `askme_viewer_dismissed_notifs_${uid}`,
+    };
+  };
+
+  const getStoredSet = (storageKey) => {
+    if (typeof window === 'undefined') return new Set();
+    try {
+      const parsed = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      return new Set(Array.isArray(parsed) ? parsed.map(String) : []);
+    } catch {
+      return new Set();
+    }
+  };
+
+  const saveStoredSet = (storageKey, setObj) => {
+    if (typeof window === 'undefined') return;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(Array.from(setObj).slice(-100)));
+    } catch { }
+  };
+
+  const getNotifStableKey = (notif) =>
+    String(notif?.stableKey || notif?.sessionCode || (notif?.creatorId ? `creator_${notif.creatorId}` : notif?.id || ''));
+
   const fetchNotificationsData = async () => {
     try {
       setLoading(true);
       const token = getViewerToken() || getCookie('askme_viewer_token') || getCookie('askme_token');
+      const { readKey, dismissedKey } = getStorageKeys();
+      const readSet = getStoredSet(readKey);
+      const dismissedSet = getStoredSet(dismissedKey);
 
       // 1. Fetch Followed Creators list if logged in
       let fSet = new Set();
@@ -99,7 +131,43 @@ export default function ViewerNotificationsPage() {
         } catch (e) { }
       }
 
-      // 2. Fetch Public Live Feed for live broadcasting creators
+      // 2. Fetch In-App Notifications from DB if logged in (so we know true DB read status first)
+      let dbNotifications = [];
+      const dbReadByCreator = new Map();
+      if (token) {
+        try {
+          const resNotifs = await fetch(API_ENDPOINTS.VIEWERS.NOTIFICATIONS, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          const dataNotifs = await resNotifs.json();
+          if (resNotifs.ok && dataNotifs.data?.notifications) {
+            dbNotifications = dataNotifs.data.notifications.map(n => {
+              const stableKey = `db_${n.id}`;
+              const isRead = Boolean(n.isRead) || readSet.has(stableKey);
+              if (n.creatorId) {
+                const cid = String(n.creatorId);
+                // Latest DB notification for this creator determines default read state
+                if (!dbReadByCreator.has(cid)) {
+                  dbReadByCreator.set(cid, isRead);
+                }
+              }
+              return {
+                id: `db_${n.id}`,
+                stableKey,
+                type: n.type || 'go_live',
+                creatorId: n.creatorId,
+                creatorName: n.title?.replace('🔴 ', '').replace(' is NOW LIVE!', '') || 'Creator',
+                sessionTitle: n.message || 'Live broadcast started',
+                time: formatDateTime(n.createdAt),
+                isRead,
+                isFollowing: true,
+              };
+            });
+          }
+        } catch (e) { }
+      }
+
+      // 3. Fetch Public Live Feed for live broadcasting creators
       const resFeed = await fetch(API_ENDPOINTS.VIEWERS.PUBLIC_LIVE_FEED);
       const dataFeed = await resFeed.json();
 
@@ -112,52 +180,34 @@ export default function ViewerNotificationsPage() {
         const liveCreators = creators.filter(c => c.isLive);
 
         liveNotifications = liveCreators.map((creator, idx) => {
-          const isFollowing = fSet.has(String(creator.creatorId || creator.id));
+          const cid = String(creator.creatorId || creator.id || idx);
+          const isFollowing = fSet.has(cid);
           const startedAt = creator.session?.startedAt || creator.session?.started_at || creator.createdAt || creator.created_at;
+          const sessionCode = creator.session?.sessionCode;
+          const stableKey = sessionCode ? `session_${sessionCode}` : `creator_${cid}`;
+          const dbMarkedRead = dbReadByCreator.has(cid) ? dbReadByCreator.get(cid) : false;
 
           return {
-            id: `notif_${creator.creatorId || idx}_${Date.now()}`,
+            id: `notif_${cid}_${sessionCode || idx}`,
+            stableKey,
             type: 'live_stream',
             creatorId: creator.creatorId || creator.id,
             creatorName: creator.fullName || creator.name || 'Verified Creator',
             username: creator.username || '@creator',
             avatar: creator.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
             sessionTitle: creator.session?.title || 'Live Stream Q&A Session',
-            sessionCode: creator.session?.sessionCode,
+            sessionCode,
             streamUrl: creator.session?.streamUrl || creator.socialLinks?.[0]?.url || 'https://youtube.com',
             platform: creator.session?.platform || 'YouTube',
             category: creator.category || creator.session?.category || 'General Q&A',
             isFollowing,
             time: formatDateTime(startedAt),
-            isRead: false,
+            isRead: readSet.has(stableKey) || dbMarkedRead,
           };
         });
       }
 
-      // 3. Fetch In-App Notifications from DB if logged in
-      let dbNotifications = [];
-      if (token) {
-        try {
-          const resNotifs = await fetch(API_ENDPOINTS.VIEWERS.NOTIFICATIONS, {
-            headers: { Authorization: `Bearer ${token}` },
-          });
-          const dataNotifs = await resNotifs.json();
-          if (resNotifs.ok && dataNotifs.data?.notifications) {
-            dbNotifications = dataNotifs.data.notifications.map(n => ({
-              id: `db_${n.id}`,
-              type: n.type || 'go_live',
-              creatorId: n.creatorId,
-              creatorName: n.title?.replace('🔴 ', '').replace(' is NOW LIVE!', '') || 'Creator',
-              sessionTitle: n.message || 'Live broadcast started',
-              time: formatDateTime(n.createdAt),
-              isRead: n.isRead,
-              isFollowing: true,
-            }));
-          }
-        } catch (e) { }
-      }
-
-      // Combine notifications avoiding duplicate active streams
+      // Combine notifications avoiding duplicate active streams and excluding dismissed ones
       const combined = [...liveNotifications];
       dbNotifications.forEach(dbN => {
         if (!combined.some(c => String(c.creatorId) === String(dbN.creatorId))) {
@@ -165,7 +215,8 @@ export default function ViewerNotificationsPage() {
         }
       });
 
-      setNotifications(combined.length > 0 ? combined : liveNotifications);
+      const visible = combined.filter(n => !dismissedSet.has(getNotifStableKey(n)));
+      setNotifications(visible);
     } catch (err) {
       console.warn('Notifications page fetch notice:', err.message);
     } finally {
@@ -174,6 +225,14 @@ export default function ViewerNotificationsPage() {
   };
 
   const handleMarkAllRead = async () => {
+    const { readKey } = getStorageKeys();
+    const readSet = getStoredSet(readKey);
+    notifications.forEach(n => {
+      const k = getNotifStableKey(n);
+      if (k) readSet.add(k);
+    });
+    saveStoredSet(readKey, readSet);
+
     setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
     const token = getViewerToken() || getCookie('askme_viewer_token') || getCookie('askme_token');
     if (token) {
@@ -187,10 +246,25 @@ export default function ViewerNotificationsPage() {
   };
 
   const handleClearNotifications = () => {
+    const { dismissedKey } = getStorageKeys();
+    const dismissedSet = getStoredSet(dismissedKey);
+    notifications.forEach(n => {
+      const k = getNotifStableKey(n);
+      if (k) dismissedSet.add(k);
+    });
+    saveStoredSet(dismissedKey, dismissedSet);
     setNotifications([]);
   };
 
   const handleRemoveNotification = (id) => {
+    const target = notifications.find(n => n.id === id);
+    if (target) {
+      const { dismissedKey } = getStorageKeys();
+      const dismissedSet = getStoredSet(dismissedKey);
+      const k = getNotifStableKey(target);
+      if (k) dismissedSet.add(k);
+      saveStoredSet(dismissedKey, dismissedSet);
+    }
     setNotifications(prev => prev.filter(n => n.id !== id));
   };
 
@@ -223,7 +297,9 @@ export default function ViewerNotificationsPage() {
             <div className="relative">
               <Bell className="h-5 w-5 text-[#EB1000]" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-[#EB1000] animate-ping" />
+                <span className="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-[#EB1000] text-white text-[9px] font-black flex items-center justify-center shadow-md shadow-[#EB1000]/40 leading-none">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
               )}
             </div>
             <h1 className={`font-heading font-black text-sm ${theme === 'light' ? 'text-[#0F172A]' : 'text-white'}`}>
@@ -358,13 +434,13 @@ export default function ViewerNotificationsPage() {
                       </div>
                       <div className="min-w-0 space-y-0.5">
                         <h4 className={`font-heading font-black text-base truncate ${theme === 'light' ? 'text-[#0F172A]' : 'text-white'}`}>
-                          {notif.creatorName} <span className={`text-xs font-mono font-normal ${theme === 'light' ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>({notif.username})</span>
+                          {notif.creatorName} 
                         </h4>
                         <p className="text-xs text-[#EB1000] font-bold truncate">
                           {notif.sessionTitle}
                         </p>
                         <span className={`text-[10px] block ${theme === 'light' ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>
-                          Category: {notif.category} • Stream: {notif.platform}
+                          Category: {notif.category}
                         </span>
                       </div>
                     </div>

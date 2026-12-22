@@ -118,7 +118,7 @@ export default function AdminLayout({ children }) {
   }
 
   return (
-    <div className={`min-h-screen flex flex-col font-sans transition-colors ${
+    <div className={`h-screen overflow-hidden flex flex-col font-sans transition-colors ${
       theme === 'light' ? 'bg-[#F8F9FA] text-[#212529]' : 'bg-[#0A0A0F] text-[#F5F5F7]'
     }`}>
       {/* Top Navbar */}
@@ -131,7 +131,7 @@ export default function AdminLayout({ children }) {
       />
 
       {/* Main Workspace Layout */}
-      <div className="flex flex-1">
+      <div className="flex flex-1 min-h-0 overflow-hidden">
         {/* Left Control Room Sidebar */}
         <AdminSidebar
           theme={theme}
@@ -139,8 +139,10 @@ export default function AdminLayout({ children }) {
         />
 
         {/* Center Main Content Workspace */}
-        <main className="flex-1 p-4 lg:p-8 space-y-8 overflow-y-auto max-w-7xl mx-auto w-full">
-          {children}
+        <main className="flex-1 min-h-0 overflow-y-auto">
+          <div className="p-4 lg:p-8 space-y-8 max-w-7xl mx-auto w-full">
+            {children}
+          </div>
         </main>
       </div>
 

@@ -229,7 +229,7 @@ export default function AdminNavbar({ activeView, setActiveView, onOpenAuthModal
     : 0;
 
   return (
-    <header className={`sticky top-0 z-40 w-full border-b backdrop-blur-md px-4 lg:px-8 py-3 transition-colors ${theme === 'light'
+    <header className={`sticky top-0 z-40 shrink-0 w-full border-b backdrop-blur-md px-4 lg:px-8 py-3 transition-colors ${theme === 'light'
       ? 'bg-white/90 border-[#E9ECEF] text-[#212529]'
       : 'bg-[#0A0A0F]/90 border-[#1C1C26] text-[#F5F5F7]'
       }`}>
@@ -240,7 +240,7 @@ export default function AdminNavbar({ activeView, setActiveView, onOpenAuthModal
             <Logo size="md" />
             <div className="flex flex-col">
               <div className="flex items-center gap-1.5">
-                <span className={`font-heading font-bold text-lg tracking-tight ${theme === 'light' ? 'text-[#1A1D20]' : 'text-white'}`}>AskMe</span>
+                <span className={`font-heading font-bold text-lg tracking-tight ${theme === 'light' ? 'text-[#1A1D20]' : 'text-white'}`}>Ask-Me<span className="text-[#EB1000]">.Live</span></span>
 
               </div>
               <span className={`text-[10px] font-medium tracking-wide ${theme === 'light' ? 'text-[#6C757D]' : 'text-[#8B8B96]'}`}>
@@ -468,7 +468,7 @@ export default function AdminNavbar({ activeView, setActiveView, onOpenAuthModal
               <div className={`p-2.5 border-t text-center ${theme === 'light' ? 'border-[#E9ECEF] bg-[#F8F9FA]' : 'border-[#1C1C26] bg-[#0A0A0F]'
                 }`}>
                 <span className="text-[10px] text-[#8B8B96]">
-                  Showing real-time results from AskMe Admin database
+                  Showing real-time results from Ask-Me.Live Admin database
                 </span>
               </div>
             </div>

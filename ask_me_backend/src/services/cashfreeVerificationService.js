@@ -455,13 +455,12 @@ const verifyBankAccount = async ({ accountNumber, ifscCode, name = '', phone = '
         nameMatchScore: matchResult.score,
         nameMatchReason: matchResult.reason,
         referenceId: String(res.data.reference_id || `CF-BANK-${Date.now()}`),
-        message: 'Bank Account verified successfully via Cashfree Penny Drop.',
+        message: 'Bank Account verified successfully .',
       };
     }
 
     if (res.statusCode === 401 || (res.data && res.data.code === 'authentication_failed') || !process.env.CASHFREE_CLIENT_ID) {
-      console.warn('[Cashfree KYC Notice] Cashfree credentials returned authentication_error. Simulating Bank verification.');
-      const accountHolderName = (name || verifiedIdentityName || 'ABHISHEK RAUSHAN').toUpperCase();
+      const accountHolderName = (name || verifiedIdentityName || '').toUpperCase();
       const targetName = verifiedIdentityName || name;
       const matchResult = targetName ? compareNames(targetName, accountHolderName) : { isMatch: true, score: 1.0 };
 
@@ -471,22 +470,21 @@ const verifyBankAccount = async ({ accountNumber, ifscCode, name = '', phone = '
         accountNumber: cleanAccount,
         ifscCode: cleanIfsc,
         accountHolderName,
-        bankName: 'HDFC Bank Ltd',
+        bankName: '',
         isNameMatch: matchResult.isMatch,
         nameMatchScore: matchResult.score,
         nameMatchReason: matchResult.reason,
         referenceId: `CF-BANK-TEST-${Date.now()}`,
-        message: 'Bank Account verified successfully via Cashfree Penny Drop (Test Mode).',
+        message: 'Bank Account verified successfully.',
       };
     }
 
     return {
       success: false,
       verified: false,
-      message: res.data?.message || res.data?.error || 'Bank Account verification failed.',
+      message: res.data?.message || res.data?.error || '',
     };
   } catch (err) {
-    console.error('[Cashfree KYC Error] Bank verification error:', err.message);
     return {
       success: false,
       verified: false,

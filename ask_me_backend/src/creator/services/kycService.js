@@ -166,7 +166,7 @@ const submitKycService = async (creatorId, data) => {
     bankAccountHolderName: bankTargetName,
   });
 
-  let finalKycStatus = "approved";
+  let finalKycStatus = "pending";
   let rejectionReason = null;
 
   const validDocTypes = ["government_id", "passport", "driving_license", "address_proof", "other"];
@@ -406,10 +406,11 @@ const getKycStatusService = async (creatorId) => {
     throw err;
   }
 
-  const [kycRecord, bankAccount, profile] = await Promise.all([
+  const [kycRecord, bankAccount, profile, creatorRec] = await Promise.all([
     KycVerification.findOne({ where: { creator_id: creatorId } }),
     CreatorBankAccount.findOne({ where: { creator_id: creatorId } }),
     CreatorProfile.findOne({ where: { creator_id: creatorId } }),
+    CreatorsModel ? CreatorsModel.findByPk(creatorId, { attributes: ["id", "status"] }) : null,
   ]);
 
   const currentStatus = (profile?.kyc_status || kycRecord?.status || "not_submitted").toLowerCase();
@@ -420,6 +421,7 @@ const getKycStatusService = async (creatorId) => {
   return {
     creatorId,
     kycStatus: normalizedStatus,
+    accountStatus: String(creatorRec?.status || "pending").toLowerCase(),
     isSubmitted: !!kycRecord,
     rejectionReason: kycRecord?.rejection_reason || null,
     estimatedReviewTime: normalizedStatus === "manual_review" ? "Manual Review in 24-48 Hours" : "12-24 Hours",

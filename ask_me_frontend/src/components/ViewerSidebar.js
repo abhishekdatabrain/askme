@@ -316,8 +316,8 @@ function ViewerSidebarContent({ theme: propTheme, onToggleTheme, activeTab: curr
   };
 
   const renderSidebarContent = () => (
-    <div className="flex flex-col justify-between h-full p-4 overflow-y-auto selection:bg-[#EB1000] selection:text-white">
-      <div className="space-y-4">
+    <div className="flex flex-col h-full p-4 overflow-hidden selection:bg-[#EB1000] selection:text-white">
+      <div className="shrink-0 space-y-4">
         {/* BRANDING HEADER (Only when not in layout mobile drawer) */}
         {!isMobileDrawer && (
           <div className="flex items-center justify-between px-2 pt-2">
@@ -325,7 +325,7 @@ function ViewerSidebarContent({ theme: propTheme, onToggleTheme, activeTab: curr
               <Logo size="md" />
               <div>
                 <span className={`font-heading font-black text-lg block leading-none ${theme === 'light' ? 'text-[#0F172A]' : 'text-white'}`}>
-                  Ask-Me <span className="texAsk-Met-[#EB1000]">.Live</span>
+                  Ask-Me<span className="text-[#EB1000]">.Live</span>
                 </span>
                 <span className={`text-[10px] font-bold uppercase tracking-wider block mt-1 ${theme === 'light' ? 'text-[#6C757D]' : 'text-[#8B8B96]'}`}>
                 Viewer
@@ -409,13 +409,14 @@ function ViewerSidebarContent({ theme: propTheme, onToggleTheme, activeTab: curr
             </div>
           </div>
         </div>
+      </div>
 
-        {/* NAVIGATION LIST */}
-        <div className="space-y-1">
-          <p className="px-3 text-[10px] font-extrabold uppercase tracking-widest text-[#8B8B96]">
-            Viewer Navigation
-          </p>
-          <nav className="space-y-1 pt-1">
+      {/* NAVIGATION LIST (SCROLLABLE ONLY) */}
+      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar mt-4 pr-1 space-y-1">
+        <p className="px-3 text-[10px] font-extrabold uppercase tracking-widest text-[#8B8B96]">
+          Viewer Navigation
+        </p>
+        <nav className="space-y-1 pt-1">
             {navItems.map(item => {
               const IconComp = item.icon;
               const isActive = activeTab === item.id;
@@ -447,29 +448,11 @@ function ViewerSidebarContent({ theme: propTheme, onToggleTheme, activeTab: curr
                 </button>
               );
             })}
-          </nav>
-        </div>
+        </nav>
       </div>
 
-      {/* FOOTER CONTROLS & THEME TOGGLE & SIGN OUT */}
-      <div className={`space-y-3 pt-4 border-t ${theme === 'light' ? 'border-[#E2E8F0]' : 'border-[#1F1F30]'}`}>
-        {/* Theme Switcher Button */}
-        <button
-          onClick={toggleThemeHandler}
-          className={`w-full py-2 px-3 rounded-2xl border text-xs font-bold transition flex items-center justify-between ${theme === 'light'
-            ? 'bg-[#F1F5F9] border-[#E2E8F0] text-[#0F172A]'
-            : 'bg-[#14141F] border-[#1F1F30] text-[#94A3B8] hover:text-white'
-            }`}
-        >
-          <span className="flex items-center gap-2">
-            {theme === 'dark' ? <Sun className="h-4 w-4 text-[#FFD60A]" /> : <Moon className="h-4 w-4 text-[#7B2CBF]" />}
-            <span>{theme === 'dark' ? 'Light Theme' : 'Dark Theme'}</span>
-          </span>
-          <span className={`text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md ${theme === 'light' ? 'bg-white text-[#0F172A]' : 'bg-[#0A0A0F] text-white'}`}>
-            {theme.toUpperCase()}
-          </span>
-        </button>
-
+      {/* FOOTER CONTROLS & SIGN OUT */}
+      <div className={`shrink-0 space-y-3 pt-4 mt-2 border-t ${theme === 'light' ? 'border-[#E2E8F0]' : 'border-[#1F1F30]'}`}>
         {/* Sign Out Button */}
         <button
           onClick={handleLogout}
@@ -488,7 +471,7 @@ function ViewerSidebarContent({ theme: propTheme, onToggleTheme, activeTab: curr
 
   if (isMobileDrawer) {
     return (
-      <div className="h-full w-full overflow-y-auto">
+      <div className="h-full w-full overflow-hidden">
         {renderSidebarContent()}
       </div>
     );

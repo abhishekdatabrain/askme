@@ -480,7 +480,7 @@ const getViewerProfile = async (req, res, next) => {
       });
     }
 
-   
+
 
     return res.status(200).json({
       status: 'success',
@@ -985,12 +985,24 @@ const getPublicLiveFeed = async (req, res, next) => {
       const dynamicPendingQueue = pendingQueueMap.get(cid) || 0;
       const dynamicTotalQuestions = totalQuestionsMap.get(cid) || 0;
 
+      const profileCategory = String(profile.bio || profile.category || '').trim();
+      const resolvedCategory =
+        profileCategory && (!latestSession?.category || latestSession.category === 'Gaming & Esports')
+          ? profileCategory
+          : latestSession?.category || profileCategory || '';
+
+      const ytSocial = creatorSocials.find(
+        (s) => String(s.platform || '').toLowerCase().includes('youtube') && s.url
+      );
+      const youtubeUrl = ytSocial?.url || profile.stream_url || '';
+
       return {
         creatorId: c.id,
         fullName: c.full_name || '',
         avatar: (c.profile_image && c.profile_image.trim()) || (profile.profile_image && profile.profile_image.trim()) || (profile.profileImage && profile.profileImage.trim()) || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
         bio: profile.bio || '',
-        category: latestSession?.category || profile.category || 'Gaming',
+        category: resolvedCategory,
+        youtubeUrl,
         followersCount: dynamicFollowers,
         // rating: parseFloat(profile.rating || 4.85),
         answeredCount: dynamicAnswered,
@@ -1006,7 +1018,7 @@ const getPublicLiveFeed = async (req, res, next) => {
           id: latestSession.id,
           sessionCode: latestSession.session_code,
           title: latestSession.title || `${c.full_name}'s Live AMA Session`,
-          category: latestSession.category || 's',
+          category: resolvedCategory,
           description: latestSession.description || 'Pro Esports player streaming GTA V, Valorant & BGMI. Ask about settings, sensitivity & pro tips!',
           platform: latestSession.platform || latestSession.streaming_platform || 'YouTube',
           thumbnail: latestSession.thumbnail_url || c.profile_image || profile.profile_image || 'https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=600&q=80',
@@ -1019,8 +1031,8 @@ const getPublicLiveFeed = async (req, res, next) => {
           answeredCount: dynamicAnswered,
         } : null,
         socialLinks: creatorSocials.length > 0 ? creatorSocials : [
-          { platform: 'YouTube', url: 'https://youtube.com' },
-          { platform: 'Twitch', url: 'https://twitch.tv' },
+          { platform: 'YouTube', url: '' },
+          { platform: 'Twitch', url: '' },
         ],
       };
     });
@@ -1030,9 +1042,11 @@ const getPublicLiveFeed = async (req, res, next) => {
       const catLower = category.toLowerCase().trim();
       feedItems = feedItems.filter(item => {
         const itemCat = String(item.category || '').toLowerCase();
+        const itemBio = String(item.bio || '').toLowerCase();
         const sessionCat = String(item.session?.category || '').toLowerCase();
         return (
           (itemCat && (itemCat.includes(catLower) || catLower.includes(itemCat))) ||
+          (itemBio && (itemBio.includes(catLower) || catLower.includes(itemBio))) ||
           (sessionCat && (sessionCat.includes(catLower) || catLower.includes(sessionCat)))
         );
       });
@@ -1644,12 +1658,16 @@ const getPublicPastStreams = async (req, res, next) => {
       if (targetSessionIds.size > 0) {
         pastSessions = await DonationSession.findAll({
           where: {
-            id: { [Op.in]: Array.from(targetSessionIds) }
+            id: { [Op.in]: Array.from(targetSessionIds) },
+            status: { [Op.ne]: 'active' },
           },
           order: [['started_at', 'DESC'], ['created_at', 'DESC']],
         });
       } else if (!userId && !viewerEmail) {
         pastSessions = await DonationSession.findAll({
+          where: {
+            status: { [Op.ne]: 'active' },
+          },
           order: [['started_at', 'DESC'], ['created_at', 'DESC']],
         });
       }
@@ -1677,16 +1695,22 @@ const getPublicPastStreams = async (req, res, next) => {
         }).catch(() => s.total_donations || 0);
       }
 
+      const profileCategory = String(profileObj.bio || profileObj.category || '').trim();
+      const effectiveCategory =
+        profileCategory && (!s.category || s.category === '' || s.category === 'Gaming & Esports')
+          ? profileCategory
+          : s.category || profileCategory || '';
+
       return {
         id: s.id,
         sessionCode: s.session_code,
         title: s.title || `${creatorObj.full_name || 'Creator'}'s Live Session`,
-        category: s.category || profileObj.category || 'General',
+        category: effectiveCategory,
         description: s.description || '',
         thumbnailUrl: s.thumbnail_url || creatorObj.profile_image || profileObj.profile_image || 'https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=600&q=80',
         streamUrl: s.stream_url || '',
-        streamingPlatform: s.streaming_platform || s.platform || 'YouTube Live',
-        status: s.status || 'closed',
+        streamingPlatform: s.streaming_platform || s.platform || '',
+        status: s.status || '',
         startedAt: s.started_at || s.createdAt,
         endedAt: s.ended_at || s.ends_at || s.updatedAt,
         totalDonations: questionCount || s.total_donations || 0,
@@ -1694,7 +1718,7 @@ const getPublicPastStreams = async (req, res, next) => {
         totalAmount: s.total_amount || 0,
         creator: {
           id: s.creator_id,
-          fullName: creatorObj.full_name || 'Live Creator',
+          fullName: creatorObj.full_name || '',
           username: `@${cleanUsername}`,
           avatar: creatorObj.profile_image || profileObj.profile_image || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
         }
@@ -1780,8 +1804,20 @@ const getPublicCategories = async (req, res, next) => {
       }
     });
 
-    const categories = Array.from(categorySet);
-
+    // const categories = Array.from(categorySet);
+    const categories = [
+      'All',
+      'Gaming',
+      'News',
+      'Tech',
+      'Education',
+      'Comedy',
+      'Music',
+      'Business',
+      'Fitness',
+      'Entertainment',
+      'Politics'
+    ];
     return res.status(200).json({
       status: "success",
       total: categories.length,
@@ -2212,7 +2248,7 @@ const deleteViewerAccount = async (req, res, next) => {
     });
 
     // Invalidate FCM device tokens
-    await UserFcmToken.destroy({ where: { user_id: userId } }).catch(() => {});
+    await UserFcmToken.destroy({ where: { user_id: userId } }).catch(() => { });
 
     // Clear all authentication cookies
     res.clearCookie('askme_viewer_token', { path: '/' });

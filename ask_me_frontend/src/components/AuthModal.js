@@ -1366,7 +1366,7 @@ function InnerAuthModal({ isOpen, onClose, initialRole = 'viewer', initialMode =
           <div className="flex items-center gap-2">
             <Logo size="sm" showBackground={false} />
             <span className="font-heading font-black text-xl text-gray-900 tracking-tight">
-              Ask-Me<span className="texAsk-Met-[#EB1000]">.Live</span>
+              Ask-Me<span className="text-[#EB1000]">.Live</span>
             </span>
           </div>
 

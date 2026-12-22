@@ -47,13 +47,17 @@ export default function PublicLiveStreamsPage() {
   const [isAutoRotating, setIsAutoRotating] = useState(true);
 
   const categories = [
-    'All',
-    'Gaming',
-    'Education',
-    'Technology',
-    'Entertainment',
-    'Music',
-    'Business',
+     'All',
+  'Gaming',
+  'Tech',
+  'News',
+  'Business',
+  'Music',
+  'Education',
+  'Comedy',
+  'Fitness',
+  'Entertainment',
+  'Politics',
   ];
 
   // Fetch Public Live Feed & Creators

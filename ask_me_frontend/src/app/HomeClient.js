@@ -1709,7 +1709,7 @@ export default function Home() {
                   </div>
                   <h3 className="text-xl sm:text-2xl font-heading font-extrabold text-white flex items-center gap-2">
                     {currentStream.title}
-                    <CheckCircle2 className="h-5 w-5 text-[#00F5D4] fill-[#00F5D4]" />
+                    <CheckCircle2 className="h-5 w-5 text-[#EB1000] fill-[#EB1000]" />
                   </h3>
                   <p className="text-xs sm:text-sm text-[#8E8E9F] font-medium leading-relaxed italic pt-0.5">
                     {currentStream.streamTitle}
@@ -1718,7 +1718,7 @@ export default function Home() {
 
                 {/* Metrics line */}
                 <div className="flex flex-wrap items-center gap-3 text-xs pt-2 pb-2 border-t border-b border-[#202030] text-[#8E8E9F]">
-                  <span className="flex items-center gap-1 text-[#00F5D4] font-bold">
+                  <span className="flex items-center gap-1 text-[#EB1000] font-bold">
                     <CheckCircle2 className="h-3.5 w-3.5" /> Questions answered live
                   </span>
                   <span className="text-[#EB1000] font-bold">• {currentStream.queueCount} in priority queue</span>
@@ -2715,7 +2715,6 @@ export default function Home() {
                       : 'bg-[#0F0F18] text-[#9E9EB2] border border-[#242436] hover:text-white hover:border-[#383850]'
                       }`}
                   >
-                    {cat !== 'All' && <span className="text-[11px]">🎵</span>}
                     {cat}
                   </button>
                 );

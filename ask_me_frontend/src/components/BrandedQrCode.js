@@ -98,7 +98,7 @@ export default function BrandedQrCode({
         )}
       </div>
       <div className="qr-brand">
-        <span>Ask-me</span>
+        <span>Ask-Me</span>
         <span className="live">.live</span>
       </div>
     </div>

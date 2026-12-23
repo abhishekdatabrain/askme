@@ -29,8 +29,10 @@ import {
 } from 'lucide-react';
 import { API_ENDPOINTS } from '@/config/api';
 import { getCreatorToken, getCreatorUser } from '@/utils/cookies';
+import { useToast } from '@/context/ToastContext';
 
 export default function CreatorWithdrawalsPage() {
+  const { toast } = useToast();
   const [walletData, setWalletData] = useState({
     totalEarnings: 0,
     availableBalance: 0,
@@ -164,7 +166,7 @@ export default function CreatorWithdrawalsPage() {
 
   const handleDownloadCSV = () => {
     if (!withdrawals || withdrawals.length === 0) {
-      alert('No withdrawal history available to download.');
+      toast.info('No withdrawal history available to download.');
       return;
     }
 
@@ -218,14 +220,22 @@ export default function CreatorWithdrawalsPage() {
 
     const amt = parseFloat(withdrawAmount);
     if (!amt || amt < 500) {
-      alert('Minimum withdrawal amount is ₹500.');
+      toast.error('Minimum withdrawal amount is ₹500.');
       return;
     }
 
     if (amt > walletData.availableBalance) {
-      alert(`Insufficient available balance for this request. Your Available Balance is ₹${walletData.availableBalance.toFixed(2)}.`);
+      toast.error(`Insufficient available balance for this request. Your Available Balance is ₹${walletData.availableBalance.toFixed(2)}.`);
       return;
     }
+
+    const formattedBankInfo = [
+      bankForm.bankName ? `Bank: ${bankForm.bankName.trim()}` : '',
+      bankForm.accountNumber ? `A/C: ${bankForm.accountNumber.trim()}` : '',
+      bankForm.ifscCode ? `IFSC: ${bankForm.ifscCode.trim().toUpperCase()}` : '',
+      bankForm.accountHolderName ? `Holder: ${bankForm.accountHolderName.trim()}` : '',
+      bankForm.upiId ? `UPI: ${bankForm.upiId.trim()}` : '',
+    ].filter(Boolean).join(' | ');
 
     try {
       setIsSubmittingWithdraw(true);
@@ -238,7 +248,7 @@ export default function CreatorWithdrawalsPage() {
         body: JSON.stringify({
           creatorId: u.id,
           amount: amt,
-          bankInfo: bankInfo || 'Bank Payout Details',
+          bankInfo: formattedBankInfo || bankInfo || 'Bank Payout Details',
         }),
       });
 
@@ -247,12 +257,12 @@ export default function CreatorWithdrawalsPage() {
         setShowWithdrawModal(false);
         setWithdrawAmount('');
         fetchWithdrawalData();
-        alert('Payout withdrawal request submitted successfully!');
+        toast.success('Payout withdrawal request submitted successfully!');
       } else {
-        alert(data.message || 'Failed to submit withdrawal request.');
+        toast.error(data.message || 'Failed to submit withdrawal request.');
       }
     } catch (err) {
-      alert('Network error submitting withdrawal request.');
+      toast.error('Network error submitting withdrawal request.');
     } finally {
       setIsSubmittingWithdraw(false);
     }
@@ -282,12 +292,12 @@ export default function CreatorWithdrawalsPage() {
       const data = await res.json();
       if (res.ok && data.status === 'success') {
         fetchWithdrawalData();
-        alert('Bank details updated successfully!');
+        toast.success('Bank details updated successfully!');
       } else {
-        alert(data.message || 'Failed to save bank details.');
+        toast.error(data.message || 'Failed to save bank details.');
       }
     } catch (err) {
-      alert('Error saving bank account details.');
+      toast.error('Error saving bank account details.');
     } finally {
       setIsSavingBank(false);
     }
@@ -316,7 +326,7 @@ export default function CreatorWithdrawalsPage() {
             <button
               onClick={() => {
                 if (hasAlreadyWithdrawnInCycle) {
-                  alert("Withdrawal already processed for this settlement cycle.");
+                  toast.info('Withdrawal already processed for this settlement cycle.');
                 } else {
                   setShowWithdrawModal(true);
                 }
@@ -487,7 +497,7 @@ export default function CreatorWithdrawalsPage() {
                     <button
                       onClick={() => {
                         if (hasAlreadyWithdrawnInCycle) {
-                          alert("Withdrawal already processed for this settlement cycle.");
+                          toast.info('Withdrawal already processed for this settlement cycle.');
                         } else {
                           setShowWithdrawModal(true);
                         }
@@ -727,19 +737,85 @@ export default function CreatorWithdrawalsPage() {
                   }`}>Minimum limit: ₹500.00. Unwithdrawn balance carries forward automatically.</span>
               </div>
 
-              <div>
-                <label className={`block text-xs font-bold mb-1 ${theme === 'light' ? 'text-[#6C757D]' : 'text-[#8B8B96]'
-                  }`}>
-                  Bank / UPI Payout Details
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. HDFC Bank A/C ****4321 / UPI: creator@upi"
-                  value={bankInfo}
-                  onChange={(e) => setBankInfo(e.target.value)}
-                  className={`w-full px-4 py-2.5 rounded-xl border text-xs font-semibold focus:outline-none focus:border-[#EB1000] ${theme === 'light' ? 'bg-[#F8F9FA] border-[#DEE2E6] text-[#1A1D20]' : 'bg-[#0A0A0F] border-[#1C1C26] text-white'
-                    }`}
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className={`block text-xs font-bold mb-1 ${theme === 'light' ? 'text-[#6C757D]' : 'text-[#8B8B96]'
+                    }`}>
+                    Bank Name
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. HDFC Bank"
+                    value={bankForm.bankName}
+                    onChange={(e) => setBankForm(prev => ({ ...prev, bankName: e.target.value }))}
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-semibold focus:outline-none focus:border-[#EB1000] ${theme === 'light' ? 'bg-[#F8F9FA] border-[#DEE2E6] text-[#1A1D20]' : 'bg-[#0A0A0F] border-[#1C1C26] text-white'
+                      }`}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className={`block text-xs font-bold mb-1 ${theme === 'light' ? 'text-[#6C757D]' : 'text-[#8B8B96]'
+                    }`}>
+                    Account Number
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 50100644662559"
+                    value={bankForm.accountNumber}
+                    onChange={(e) => setBankForm(prev => ({ ...prev, accountNumber: e.target.value }))}
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono font-semibold focus:outline-none focus:border-[#EB1000] ${theme === 'light' ? 'bg-[#F8F9FA] border-[#DEE2E6] text-[#1A1D20]' : 'bg-[#0A0A0F] border-[#1C1C26] text-white'
+                      }`}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className={`block text-xs font-bold mb-1 ${theme === 'light' ? 'text-[#6C757D]' : 'text-[#8B8B96]'
+                    }`}>
+                    IFSC Code
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. HDFC0001351"
+                    value={bankForm.ifscCode}
+                    onChange={(e) => setBankForm(prev => ({ ...prev, ifscCode: e.target.value.toUpperCase() }))}
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono font-semibold uppercase focus:outline-none focus:border-[#EB1000] ${theme === 'light' ? 'bg-[#F8F9FA] border-[#DEE2E6] text-[#1A1D20]' : 'bg-[#0A0A0F] border-[#1C1C26] text-white'
+                      }`}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className={`block text-xs font-bold mb-1 ${theme === 'light' ? 'text-[#6C757D]' : 'text-[#8B8B96]'
+                    }`}>
+                    Account Holder Name
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Abhishek Raushan"
+                    value={bankForm.accountHolderName}
+                    onChange={(e) => setBankForm(prev => ({ ...prev, accountHolderName: e.target.value }))}
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-semibold focus:outline-none focus:border-[#EB1000] ${theme === 'light' ? 'bg-[#F8F9FA] border-[#DEE2E6] text-[#1A1D20]' : 'bg-[#0A0A0F] border-[#1C1C26] text-white'
+                      }`}
+                    required
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className={`block text-xs font-bold mb-1 ${theme === 'light' ? 'text-[#6C757D]' : 'text-[#8B8B96]'
+                    }`}>
+                    UPI ID (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. abhishek@upi"
+                    value={bankForm.upiId}
+                    onChange={(e) => setBankForm(prev => ({ ...prev, upiId: e.target.value }))}
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-semibold focus:outline-none focus:border-[#EB1000] ${theme === 'light' ? 'bg-[#F8F9FA] border-[#DEE2E6] text-[#1A1D20]' : 'bg-[#0A0A0F] border-[#1C1C26] text-white'
+                      }`}
+                  />
+                </div>
               </div>
 
               <div className={`flex items-center justify-end gap-3 pt-2 border-t ${theme === 'light' ? 'border-[#E9ECEF]' : 'border-[#1C1C26]'

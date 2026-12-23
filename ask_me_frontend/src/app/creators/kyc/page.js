@@ -645,9 +645,8 @@ export default function CreatorKycPage() {
             };
         });
 
-        if (rawName) {
-            setIsNameLocked(true);
-        }
+        // Keep Full Name editable until DigiLocker / KYC verification succeeds
+        setIsNameLocked(false);
         setIsMobileLocked(true); // Always keep verified mobile locked per requirements
 
         // Fetch creator profile to fill saved YouTube social links
@@ -965,12 +964,12 @@ export default function CreatorKycPage() {
             return 'Please select a Stream Category.';
         }
 
-        if (!formData.dateOfBirth) return 'Date of Birth is required.';
-
-        // 18+ Age Restriction Validation
-        const userAge = calculateAge(formData.dateOfBirth);
-        if (userAge !== null && userAge < 18) {
-            return 'Age Restriction: You must be at least 18 years old to register as a Creator and complete KYC.';
+        // 18+ Age Restriction Validation (when Date of Birth is provided)
+        if (formData.dateOfBirth) {
+            const userAge = calculateAge(formData.dateOfBirth);
+            if (userAge !== null && userAge < 18) {
+                return 'Age Restriction: You must be at least 18 years old to register as a Creator and complete KYC.';
+            }
         }
 
         if (!formData.address.trim()) return 'Residential Address is required.';
@@ -1167,7 +1166,7 @@ export default function CreatorKycPage() {
                         <div className="flex flex-col leading-none">
                             <span className={`font-heading font-black text-[15px] tracking-tight ${theme === 'light' ? 'text-[#1A1D20]' : 'text-white'
                                 }`}>
-                                Ask-Me.Live
+                                Ask-Me<span className="text-[#EB1000]">.Live</span>
                             </span>
                             <span className="text-[8px] font-bold text-[#6E6E80] tracking-wider uppercase mt-0.5">
                                 Discover | Grow | Engage | Monetize
@@ -1449,38 +1448,42 @@ export default function CreatorKycPage() {
 
                                     {/* Row 1: Legal Full Name & Date of Birth */}
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                        <div>
-                                            <div className="flex items-center justify-between mb-1.5">
-                                                <label className={`block text-xs font-extrabold ${theme === 'light' ? 'text-[#0F172A]' : 'text-[#E2E8F0]'}`}>
-                                                    Legal Full Name (Matching PAN/ID) *
-                                                </label>
-                                                {isNameLocked && (
-                                                    <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/30">
-                                                        <Lock className="h-3 w-3" /> Pre-filled & Locked
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <input
-                                                type="text"
-                                                required
-                                                readOnly={isNameLocked}
-                                                value={formData.fullName}
-                                                onChange={(e) => handleInputChange('fullName', e.target.value)}
-                                                placeholder="e.g. Abhishek Raushan"
-                                                className={`w-full px-4 py-3 rounded-xl border text-xs outline-none font-medium transition-all duration-200 ${theme === 'light'
-                                                    ? 'bg-[#F8FAFC] border-[#E2E8F0] text-[#0F172A] placeholder-[#94A3B8] focus:border-[#EB1000] focus:ring-1 focus:ring-[#EB1000]'
-                                                    : 'bg-[#181826] border-[#2A2A3E] text-white placeholder-[#6E6E82] focus:border-[#EB1000] focus:ring-1 focus:ring-[#EB1000]'
-                                                    }`}
-                                            />
-                                        </div>
+                                        {(() => {
+                                            const isFullNameLocked = isNameLocked || Boolean(aadhaarVerificationData?.verified && digiLockerStatus === 'verified');
+                                            return (
+                                                <div>
+                                                    <div className="flex items-center justify-between mb-1.5">
+                                                        <label className={`block text-xs font-extrabold ${theme === 'light' ? 'text-[#0F172A]' : 'text-[#E2E8F0]'}`}>
+                                                            Full Name (Matching Pan/Aadhaar) *
+                                                        </label>
+                                                        {isFullNameLocked && (
+                                                            <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/30">
+                                                                <Lock className="h-3 w-3" /> Verified & Locked
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        readOnly={isFullNameLocked}
+                                                        value={formData.fullName}
+                                                        onChange={(e) => handleInputChange('fullName', e.target.value)}
+                                                        placeholder="e.g. Abhishek Raushan"
+                                                        className={`w-full px-4 py-3 rounded-xl border text-xs outline-none font-medium transition-all duration-200 ${theme === 'light'
+                                                            ? 'bg-[#F8FAFC] border-[#E2E8F0] text-[#0F172A] placeholder-[#94A3B8] focus:border-[#EB1000] focus:ring-1 focus:ring-[#EB1000]'
+                                                            : 'bg-[#181826] border-[#2A2A3E] text-white placeholder-[#6E6E82] focus:border-[#EB1000] focus:ring-1 focus:ring-[#EB1000]'
+                                                            }`}
+                                                    />
+                                                </div>
+                                            );
+                                        })()}
 
                                         <div>
                                             <label className={`block text-xs font-extrabold mb-1.5 ${theme === 'light' ? 'text-[#0F172A]' : 'text-[#E2E8F0]'}`}>
-                                                Date of Birth *
+                                                Date of Birth
                                             </label>
                                             <input
                                                 type="date"
-                                                required
                                                 max={new Date().toISOString().split('T')[0]}
                                                 value={formData.dateOfBirth || ''}
                                                 onClick={(e) => {

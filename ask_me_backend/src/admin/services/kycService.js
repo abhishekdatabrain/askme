@@ -149,10 +149,10 @@ class KycService {
       let creator = await creatorRepository.findById(creatorOrKycId, { transaction });
       let kycRecord = creator
         ? await KycVerification.findOne({
-            where: { creator_id: creator.id },
-            transaction,
-            lock: transaction.LOCK.UPDATE,
-          })
+          where: { creator_id: creator.id },
+          transaction,
+          lock: transaction.LOCK.UPDATE,
+        })
         : await kycRepository.findByCreatorId(creatorOrKycId, { transaction, lock: transaction.LOCK.UPDATE });
 
       if (!creator && kycRecord) {

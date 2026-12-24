@@ -2741,6 +2741,7 @@ export default function Home() {
                     }}
                     onJoinVip={(c) => handleJoinVip(creator)}
                     onAskQuestion={() => {
+                      if (!creator.isLive) return;
                       const payCode = creator.sessionCode || creator.cleanUsername || (creator.handle ? creator.handle.replace(/^@+/, '') : '');
                       if (payCode) {
                         router.push(`/pay/${payCode}`);

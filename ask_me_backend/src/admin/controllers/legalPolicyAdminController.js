@@ -149,6 +149,9 @@ exports.createPolicy = async (req, res) => {
       category,
       content,
       effective_date,
+      operated_by,
+      llpin,
+      registered_office,
       display_order,
       meta_title,
       meta_description,
@@ -189,6 +192,9 @@ exports.createPolicy = async (req, res) => {
       status: policyStatus,
       version: initialVersion,
       effective_date: effective_date || new Date(),
+      operated_by: operated_by !== undefined ? String(operated_by).trim() : "FuturePast Ventures LLP",
+      llpin: llpin !== undefined ? String(llpin).trim() : "ACQ-4984",
+      registered_office: registered_office !== undefined ? String(registered_office).trim() : "Pune, Maharashtra, India",
       display_order: display_order || 99,
       meta_title: meta_title || `${title.trim()} | AskMe`,
       meta_description: meta_description || null,
@@ -254,6 +260,9 @@ exports.updatePolicy = async (req, res) => {
       draft_content,
       save_as_draft,
       effective_date,
+      operated_by,
+      llpin,
+      registered_office,
       display_order,
       meta_title,
       meta_description,
@@ -280,6 +289,9 @@ exports.updatePolicy = async (req, res) => {
     if (title) policy.title = title.trim();
     if (category) policy.category = category.trim();
     if (effective_date) policy.effective_date = effective_date;
+    if (operated_by !== undefined) policy.operated_by = String(operated_by).trim();
+    if (llpin !== undefined) policy.llpin = String(llpin).trim();
+    if (registered_office !== undefined) policy.registered_office = String(registered_office).trim();
     if (display_order !== undefined) policy.display_order = parseInt(display_order, 10);
     if (meta_title !== undefined) policy.meta_title = meta_title;
     if (meta_description !== undefined) policy.meta_description = meta_description;
@@ -336,6 +348,9 @@ exports.publishPolicy = async (req, res) => {
       changelog,
       is_material_change,
       effective_date,
+      operated_by,
+      llpin,
+      registered_office,
       title,
       category,
       meta_title,
@@ -375,6 +390,9 @@ exports.publishPolicy = async (req, res) => {
     policy.status = "published";
     policy.version = newVersion;
     if (effective_date) policy.effective_date = effective_date;
+    if (operated_by !== undefined) policy.operated_by = String(operated_by).trim();
+    if (llpin !== undefined) policy.llpin = String(llpin).trim();
+    if (registered_office !== undefined) policy.registered_office = String(registered_office).trim();
     if (title) policy.title = title.trim();
     if (category) policy.category = category.trim();
     if (meta_title !== undefined) policy.meta_title = meta_title;

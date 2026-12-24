@@ -69,6 +69,9 @@ exports.getPublicPolicyBySlug = async (req, res) => {
         "content", // Only published content, NEVER draft_content
         "version",
         "effective_date",
+        "operated_by",
+        "llpin",
+        "registered_office",
         "meta_title",
         "meta_description",
         "meta_keywords",

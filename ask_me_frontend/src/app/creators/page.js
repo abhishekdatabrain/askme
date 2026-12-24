@@ -248,7 +248,7 @@ export default function AllCreatorsPage() {
 
   // Redirect directly to creator payment / superchat page on Ask Question click
   const handleAskQuestion = (creator) => {
-    console.log(creator);
+    if (!creator?.isLive) return;
     const payCode = creator.sessionCode;
     router.push(`/pay/${payCode}`);
   };

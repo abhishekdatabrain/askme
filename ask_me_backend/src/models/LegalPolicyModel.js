@@ -46,6 +46,21 @@ const LegalPolicy = sequelize.define(
       type: DataTypes.DATEONLY,
       defaultValue: DataTypes.NOW,
     },
+    operated_by: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
+      defaultValue: "FuturePast Ventures LLP",
+    },
+    llpin: {
+      type: DataTypes.STRING(100),
+      allowNull: true,
+      defaultValue: "ACQ-4984",
+    },
+    registered_office: {
+      type: DataTypes.STRING(500),
+      allowNull: true,
+      defaultValue: "Pune, Maharashtra, India",
+    },
     meta_title: {
       type: DataTypes.STRING(255),
       allowNull: true,

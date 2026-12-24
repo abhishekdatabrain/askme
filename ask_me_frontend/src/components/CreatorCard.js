@@ -212,10 +212,17 @@ export default function CreatorCard({
 
           <button
             type="button"
-            onClick={() => onAskQuestion && onAskQuestion(creator)}
-            className="flex items-center justify-center gap-1 py-2.5 px-3 rounded-full bg-[#EB1000] text-white text-xs font-extrabold shadow-lg shadow-[#EB1000]/30 hover:bg-[#CC0E00] hover:scale-[1.02] transition-all cursor-pointer active:scale-95"
+            disabled={!isLive}
+            aria-disabled={!isLive}
+            title={isLive ? 'Ask a live question' : 'Creator is currently offline'}
+            onClick={() => isLive && onAskQuestion && onAskQuestion(creator)}
+            className={`flex items-center justify-center gap-1 py-2.5 px-3 rounded-full text-xs font-extrabold transition-all ${
+              isLive
+                ? 'bg-[#EB1000] text-white shadow-lg shadow-[#EB1000]/30 hover:bg-[#CC0E00] hover:scale-[1.02] cursor-pointer active:scale-95'
+                : 'bg-[#161622] border border-[#26263A] text-[#7A7A8E] cursor-not-allowed opacity-60'
+            }`}
           >
-            <MessageSquare className="h-3.5 w-3.5 fill-white" />
+            <MessageSquare className={`h-3.5 w-3.5 ${isLive ? 'fill-white' : ''}`} />
             <span>Ask Question</span>
           </button>
         </div>

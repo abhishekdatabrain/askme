@@ -593,7 +593,17 @@ export default function ViewerFollowingPage() {
                       {/* ACTION BUTTONS ROW (Ask Question) */}
                       <div className="space-y-2.5 pt-4">
                         <div className="flex items-center w-full">
-                          {creator.session?.sessionCode ? (
+                          {!creator.isLive ? (
+                            <button
+                              type="button"
+                              disabled
+                              aria-disabled="true"
+                              title="Creator is currently offline"
+                              className="w-full py-2.5 px-4 rounded-full bg-[#161622] border border-[#26263A] text-[#7A7A8E] font-extrabold text-xs flex items-center justify-center gap-2 text-center truncate cursor-not-allowed opacity-60"
+                            >
+                              <MessageSquare className="h-4 w-4 shrink-0" /> Ask Question
+                            </button>
+                          ) : creator.session?.sessionCode ? (
                             <Link
                               href={`/pay/${creator.session.sessionCode}`}
                               className="w-full py-2.5 px-4 rounded-full bg-[#EB1000] hover:bg-[#CC0E00] text-white font-black text-xs transition flex items-center justify-center gap-2 shadow-xl shadow-[#EB1000]/30 text-center truncate"

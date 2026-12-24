@@ -4,9 +4,11 @@ import React from 'react';
 import Link from 'next/link';
 import Logo from './Logo';
 import { usePayoutCalculator } from '@/utils/payoutCalculator';
+import { useConsent } from '@/context/ConsentContext';
 
 export default function LandingFooter({ onOpenAuthModal }) {
   const { formattedPercentage } = usePayoutCalculator();
+  const { openPreferences } = useConsent();
 
   const handleForCreatorsClick = (e) => {
     e.preventDefault();
@@ -189,6 +191,15 @@ export default function LandingFooter({ onOpenAuthModal }) {
                   <Link href="/cookie-policy" className="hover:text-white transition-colors">
                     Cookie Policy
                   </Link>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={openPreferences}
+                    className="hover:text-white transition-colors cursor-pointer text-left"
+                  >
+                    Cookie Settings / Privacy Choices
+                  </button>
                 </li>
                 <li>
                   <Link href="/refund-policy" className="hover:text-white transition-colors">

@@ -142,14 +142,32 @@ export default function DynamicPolicyRenderer({
             </h1>
 
             {/* ENTITY DETAILS */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-[#0F0F18] border border-[#1E1E2E] max-w-2xl mx-auto text-xs sm:text-sm text-[#A0A0B2] space-y-1 text-center shadow-md">
-              <p className="text-white font-bold flex items-center justify-center gap-2">
-                <Building2 className="w-4 h-4 text-[#EB1000]" />
-                <span>Operated by: FuturePast Ventures LLP</span>
-              </p>
-              <p>LLPIN: ACQ-4984</p>
-              <p>Registered Office: Pune, Maharashtra, India</p>
-            </div>
+            {(() => {
+              const operatedBy = policy.operated_by !== undefined && policy.operated_by !== null
+                ? policy.operated_by
+                : 'FuturePast Ventures LLP';
+              const llpin = policy.llpin !== undefined && policy.llpin !== null
+                ? policy.llpin
+                : 'ACQ-4984';
+              const registeredOffice = policy.registered_office !== undefined && policy.registered_office !== null
+                ? policy.registered_office
+                : 'Pune, Maharashtra, India';
+
+              if (!operatedBy && !llpin && !registeredOffice) return null;
+
+              return (
+                <div className="p-4 sm:p-5 rounded-2xl bg-[#0F0F18] border border-[#1E1E2E] max-w-2xl mx-auto text-xs sm:text-sm text-[#A0A0B2] space-y-1 text-center shadow-md">
+                  {operatedBy && (
+                    <p className="text-white font-bold flex items-center justify-center gap-2">
+                      <Building2 className="w-4 h-4 text-[#EB1000]" />
+                      <span>Operated by: {operatedBy}</span>
+                    </p>
+                  )}
+                  {llpin && <p>LLPIN: {llpin}</p>}
+                  {registeredOffice && <p>Registered Office: {registeredOffice}</p>}
+                </div>
+              );
+            })()}
 
             <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-xs sm:text-sm text-[#8E8E9F] font-medium pt-2">
               <span className="flex items-center gap-1.5">

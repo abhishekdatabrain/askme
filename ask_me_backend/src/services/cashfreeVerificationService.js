@@ -424,7 +424,6 @@ const verifyBankAccount = async ({ accountNumber, ifscCode, name = '', phone = '
   const cleanAccount = String(accountNumber).trim();
   const cleanIfsc = String(ifscCode).trim().toUpperCase();
 
-  console.log(`[Cashfree KYC] Verifying Bank Account ${cleanAccount} (IFSC: ${cleanIfsc})...`);
 
   try {
     const res = await callCashfreeAPI('/bank-account/sync', {
@@ -434,11 +433,10 @@ const verifyBankAccount = async ({ accountNumber, ifscCode, name = '', phone = '
       phone: phone || undefined,
     });
 
-    console.log('[Cashfree Bank Response]:', res.statusCode, res.data || res.rawBody);
 
     if (res.statusCode === 200 && res.data && (res.data.status === 'SUCCESS' || res.data.account_status === 'VALID')) {
-      const accountHolderName = (res.data.account_holder_name || res.data.name || name || 'Account Holder').toUpperCase();
-      const bankName = res.data.bank_name || 'Verified Bank Branch';
+      const accountHolderName = (res.data.account_holder_name || res.data.name || name || '').toUpperCase();
+      const bankName = res.data.bank_name || '';
 
       // Compare with verified PAN/Aadhaar identity name
       const targetName = verifiedIdentityName || name;
@@ -479,16 +477,21 @@ const verifyBankAccount = async ({ accountNumber, ifscCode, name = '', phone = '
       };
     }
 
+    const rawErrorMsg = res.data?.message || res.data?.error || '';
+    const isInsufficientBalance = /insufficient\s*balance/i.test(rawErrorMsg);
+
     return {
       success: false,
       verified: false,
-      message: res.data?.message || res.data?.error || '',
+      message: isInsufficientBalance
+        ? 'Bank verification service is temporarily unavailable. Please try again later.'
+        : (rawErrorMsg || 'Bank Account verification failed.'),
     };
   } catch (err) {
     return {
       success: false,
       verified: false,
-      message: err.message || 'Bank Account verification failed.',
+      message: err.message || '',
     };
   }
 };

@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { X, Radio, MessageSquare, ExternalLink, Crown, Volume2 } from 'lucide-react';
+import { X, Radio, MessageSquare, ExternalLink, Crown, Volume2, PlaySquare, SlidersHorizontal } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { useConsent } from '@/context/ConsentContext';
 
 /**
  * Parses any stream URL (YouTube, Twitch, Facebook, Vimeo, Kick) and converts it to a standard <iframe> embed URL
@@ -56,6 +57,7 @@ export function getEmbedStreamUrl(rawUrl) {
 
 export default function StreamPlayerModal({ isOpen, onClose, creator }) {
   const router = useRouter();
+  const { consent, allowExternalMedia, openPreferences } = useConsent();
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -150,13 +152,44 @@ export default function StreamPlayerModal({ isOpen, onClose, creator }) {
         {/* 16:9 Responsive Video Iframe Container */}
         <div className="relative w-full bg-black aspect-video flex-1 min-h-[240px] max-h-[62vh] overflow-hidden">
           {embedUrl ? (
-            <iframe
-              src={embedUrl}
-              title={streamTitle}
-              className="w-full h-full border-0"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
-              allowFullScreen
-            />
+            consent.externalMedia ? (
+              <iframe
+                src={embedUrl}
+                title={streamTitle}
+                className="w-full h-full border-0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+                allowFullScreen
+              />
+            ) : (
+              <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-[#0D0D14] space-y-3">
+                <div className="h-12 w-12 rounded-2xl bg-[#EB1000]/10 border border-[#EB1000]/30 flex items-center justify-center">
+                  <PlaySquare className="h-6 w-6 text-[#EB1000]" />
+                </div>
+                <div className="space-y-1 max-w-md">
+                  <p className="text-sm sm:text-base font-bold text-white">External Media Blocked by Privacy Preferences</p>
+                  <p className="text-xs text-[#8E8E9F] leading-relaxed">
+                    Embedded third-party video players (such as YouTube or Twitch) require your consent for External Media cookies and storage.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={allowExternalMedia}
+                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#EB1000] to-[#CC0E00] text-white text-xs font-black shadow-lg shadow-[#EB1000]/20 hover:opacity-95 transition cursor-pointer"
+                  >
+                    Allow External Media
+                  </button>
+                  <button
+                    type="button"
+                    onClick={openPreferences}
+                    className="px-4 py-2 rounded-xl border border-[#2A2A3C] bg-[#181824] hover:bg-[#222232] text-white text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5 text-[#EB1000]" />
+                    <span>Cookie Preferences</span>
+                  </button>
+                </div>
+              </div>
+            )
           ) : (
             <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-[#8E8E9F] space-y-2">
               <Radio className="h-10 w-10 text-[#EB1000] animate-pulse" />

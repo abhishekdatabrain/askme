@@ -1,6 +1,7 @@
 import { Plus_Jakarta_Sans, Inter } from "next/font/google";
 import "./globals.css";
 import { ToastProvider } from "@/context/ToastContext";
+import { ConsentProvider } from "@/context/ConsentContext";
 import Script from 'next/script';
 import {
   SITE_URL,
@@ -87,21 +88,9 @@ export default function RootLayout({ children }) {
         className="min-h-full flex flex-col bg-[#0A0A0F] text-[#F5F5F7] font-sans selection:bg-[#00F5D4] selection:text-[#0A0A0F]"
         suppressHydrationWarning
       >
-        <ToastProvider>{children}</ToastProvider>
-        {/* Google tag (gtag.js) */}
-        <Script
-          src="https://www.googletagmanager.com/gtag/js?id=G-QKXYQZBEQX"
-          strategy="afterInteractive"
-        />
-        <Script id="google-analytics" strategy="afterInteractive">
-          {`
-            window.dataLayer = window.dataLayer || [];
-            function gtag(){dataLayer.push(arguments);}
-            gtag('js', new Date());
-
-            gtag('config', 'G-QKXYQZBEQX');
-          `}
-        </Script>
+        <ToastProvider>
+          <ConsentProvider>{children}</ConsentProvider>
+        </ToastProvider>
         <Script
           src="https://apis.google.com/js/platform.js"
           strategy="afterInteractive"

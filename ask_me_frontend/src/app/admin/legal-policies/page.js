@@ -72,6 +72,9 @@ export default function AdminLegalPoliciesPage() {
     category: 'Legal',
     content: '',
     effective_date: new Date().toISOString().split('T')[0],
+    operated_by: 'FuturePast Ventures LLP',
+    llpin: 'ACQ-4984',
+    registered_office: 'Pune, Maharashtra, India',
     display_order: 1,
     meta_title: '',
     meta_description: '',
@@ -137,6 +140,9 @@ export default function AdminLegalPoliciesPage() {
       category: policy.category || 'Legal',
       content: currentEditorContent || '',
       effective_date: policy.effective_date || new Date().toISOString().split('T')[0],
+      operated_by: policy.operated_by ?? 'FuturePast Ventures LLP',
+      llpin: policy.llpin ?? 'ACQ-4984',
+      registered_office: policy.registered_office ?? 'Pune, Maharashtra, India',
       display_order: policy.display_order || 1,
       meta_title: policy.meta_title || `${policy.title} | AskMe`,
       meta_description: policy.meta_description || '',
@@ -160,6 +166,9 @@ export default function AdminLegalPoliciesPage() {
       category: 'Legal',
       content: '<h2>1. Section Title</h2><p>Write your legal policy text here...</p>',
       effective_date: new Date().toISOString().split('T')[0],
+      operated_by: 'FuturePast Ventures LLP',
+      llpin: 'ACQ-4984',
+      registered_office: 'Pune, Maharashtra, India',
       display_order: policies.length + 1,
       meta_title: '',
       meta_description: '',
@@ -268,6 +277,9 @@ export default function AdminLegalPoliciesPage() {
             category: formData.category,
             content: formData.content,
             effective_date: formData.effective_date,
+            operated_by: formData.operated_by,
+            llpin: formData.llpin,
+            registered_office: formData.registered_office,
             meta_title: formData.meta_title,
             meta_description: formData.meta_description,
             meta_keywords: formData.meta_keywords,
@@ -832,6 +844,42 @@ export default function AdminLegalPoliciesPage() {
                     </div>
                   </div>
 
+                  {/* Operator / Entity Details (Displayed on Policy Header) */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
+                    <div className="space-y-1">
+                      <label className="text-xs font-bold text-[#A0A0B2] uppercase">Operated By</label>
+                      <input
+                        type="text"
+                        value={formData.operated_by}
+                        onChange={(e) => setFormData({ ...formData, operated_by: e.target.value })}
+                        placeholder="e.g. FuturePast Ventures LLP"
+                        className="w-full px-3.5 py-2.5 bg-[#12121E] border border-[#222235] rounded-xl text-sm text-white focus:outline-none focus:border-[#EB1000]"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-xs font-bold text-[#A0A0B2] uppercase">LLPIN / Registration No.</label>
+                      <input
+                        type="text"
+                        value={formData.llpin}
+                        onChange={(e) => setFormData({ ...formData, llpin: e.target.value })}
+                        placeholder="e.g. ACQ-4984"
+                        className="w-full px-3.5 py-2.5 bg-[#12121E] border border-[#222235] rounded-xl text-sm text-white focus:outline-none focus:border-[#EB1000]"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-xs font-bold text-[#A0A0B2] uppercase">Registered Office</label>
+                      <input
+                        type="text"
+                        value={formData.registered_office}
+                        onChange={(e) => setFormData({ ...formData, registered_office: e.target.value })}
+                        placeholder="e.g. Pune, Maharashtra, India"
+                        className="w-full px-3.5 py-2.5 bg-[#12121E] border border-[#222235] rounded-xl text-sm text-white focus:outline-none focus:border-[#EB1000]"
+                      />
+                    </div>
+                  </div>
+
                   {/* Rich Text Editor */}
                   <div className="space-y-1.5 pt-2">
                     <div className="flex items-center justify-between">
@@ -1001,6 +1049,9 @@ export default function AdminLegalPoliciesPage() {
                       content: formData.content,
                       version: formData.version,
                       effective_date: formData.effective_date,
+                      operated_by: formData.operated_by,
+                      llpin: formData.llpin,
+                      registered_office: formData.registered_office,
                     })
                   }
                   className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1A1A28] hover:bg-[#252538] text-white text-xs font-semibold transition"
@@ -1067,6 +1118,15 @@ export default function AdminLegalPoliciesPage() {
                 <h1 className="text-3xl sm:text-4xl font-heading font-black tracking-tight text-white uppercase">
                   {previewData.title}
                 </h1>
+                {(previewData.operated_by || previewData.llpin || previewData.registered_office) && (
+                  <div className="p-4 rounded-2xl bg-[#0F0F18] border border-[#1E1E2E] max-w-xl mx-auto text-xs text-[#A0A0B2] space-y-1">
+                    {previewData.operated_by && (
+                      <p className="text-white font-bold">Operated by: {previewData.operated_by}</p>
+                    )}
+                    {previewData.llpin && <p>LLPIN: {previewData.llpin}</p>}
+                    {previewData.registered_office && <p>Registered Office: {previewData.registered_office}</p>}
+                  </div>
+                )}
                 <div className="text-xs text-[#808096] flex items-center justify-center gap-3">
                   <span>
                     Version: <strong>v{previewData.version}</strong>

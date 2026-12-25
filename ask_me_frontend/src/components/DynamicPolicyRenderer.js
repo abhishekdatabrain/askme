@@ -123,7 +123,7 @@ export default function DynamicPolicyRenderer({
     );
   }
 
-  // If policy is successfully loaded from backend, render dynamic database content
+  // If policy is successfully loaded from backend, render dynamic database content data 
   if (policy && policy.content) {
     return (
       <div className="min-h-screen bg-[#07070C] text-[#F5F5F7] font-sans selection:bg-[#EB1000] selection:text-white flex flex-col">

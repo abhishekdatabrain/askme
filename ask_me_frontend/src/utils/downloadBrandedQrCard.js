@@ -49,7 +49,7 @@ export const downloadBrandedQrCard = async ({
                 color: '#ffffff',
             },
             backgroundOptions: {
-                color: '#000000',
+                color: 'transparent',
             },
             imageOptions: {
                 crossOrigin: 'anonymous',
@@ -79,9 +79,8 @@ export const downloadBrandedQrCard = async ({
         canvas.height = height;
         const ctx = canvas.getContext('2d');
 
-        // Fill Solid Black Background
-        ctx.fillStyle = '#000000';
-        ctx.fillRect(0, 0, width, height);
+        // Keep Transparent Background
+        ctx.clearRect(0, 0, width, height);
 
         // Draw High-Res QR Canvas in center
         if (renderedCanvas) {

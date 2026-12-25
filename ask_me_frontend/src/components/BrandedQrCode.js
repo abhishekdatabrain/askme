@@ -64,7 +64,7 @@ export default function BrandedQrCode({
             color: '#ffffff',
           },
           backgroundOptions: {
-            color: '#000000',
+            color: 'transparent',
           },
           imageOptions: {
             crossOrigin: 'anonymous',

@@ -139,20 +139,7 @@ function StreamOverlayContent() {
     <div className="min-h-screen bg-transparent p-4 font-sans select-none flex flex-col justify-between items-start pointer-events-none">
 
       {/* 1. CONTINUOUS LIVE SMALL QR WIDGET FOR OBS / STREAMLABS */}
-      <div className="w-56 p-3.5 rounded-3xl bg-[#0A0A0F]/90 backdrop-blur-xl border-2 border-[#00F5D4]/40 shadow-2xl space-y-2.5 text-center text-white glow-teal pointer-events-auto animate-scale-up">
-
-        {/* Support Creator Text Header */}
-        <div className="flex items-center justify-between border-b border-[#1C1C26] pb-2">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="h-2 w-2 rounded-full bg-[#00E676] animate-pulse shrink-0" />
-            <span className="text-[11px] font-black uppercase tracking-wider text-white truncate">
-              Support {creatorName}
-            </span>
-          </div>
-          <span className="px-1.5 py-0.5 rounded-md bg-[#00F5D4]/10 text-[#00F5D4] text-[9px] font-black uppercase">
-            LIVE
-          </span>
-        </div>
+      <div className="w-56 p-3.5 rounded-3xl bg-transparent space-y-2.5 text-center text-white pointer-events-auto animate-scale-up">
 
         {/* Branded QR Code */}
         <div className="flex justify-center my-1">
@@ -172,7 +159,7 @@ function StreamOverlayContent() {
             <Heart className="h-3 w-3 fill-current text-[#FF3D71]" /> Scan & Send Message
           </p>
           <p className="text-[9px] text-[#8B8B96] font-semibold">
-            Instant UPI • Paid Q&A On Screen
+            Paid Q&amp;A On Screen
           </p>
         </div>
       </div>

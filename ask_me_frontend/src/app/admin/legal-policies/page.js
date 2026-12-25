@@ -274,6 +274,7 @@ export default function AdminLegalPoliciesPage() {
           },
           body: JSON.stringify({
             title: formData.title,
+            slug: formData.slug,
             category: formData.category,
             content: formData.content,
             effective_date: formData.effective_date,

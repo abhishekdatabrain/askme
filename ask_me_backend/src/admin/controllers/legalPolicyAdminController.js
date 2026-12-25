@@ -169,7 +169,7 @@ exports.createPolicy = async (req, res) => {
       });
     }
 
-    const cleanSlug = slug.toLowerCase().trim().replace(/[^a-z0-9_-]/g, "-");
+    const cleanSlug = slug.toLowerCase().trim().replace(/[^a-z0-9_-]/g, "-").replace(/^-+|-+$/g, "");
     const existing = await LegalPolicy.findOne({ where: { slug: cleanSlug } });
     if (existing) {
       return res.status(400).json({
@@ -273,7 +273,7 @@ exports.updatePolicy = async (req, res) => {
 
     // Validate slug if changed
     if (slug && slug !== policy.slug) {
-      const cleanSlug = slug.toLowerCase().trim().replace(/[^a-z0-9_-]/g, "-");
+      const cleanSlug = slug.toLowerCase().trim().replace(/[^a-z0-9_-]/g, "-").replace(/^-+|-+$/g, "");
       const duplicate = await LegalPolicy.findOne({
         where: { slug: cleanSlug, id: { [Op.ne]: policy.id } },
       });
@@ -287,6 +287,21 @@ exports.updatePolicy = async (req, res) => {
     }
 
     if (title) policy.title = title.trim();
+    if (slug && slug !== policy.slug) {
+      const cleanSlug = slug.toLowerCase().trim().replace(/[^a-z0-9_-]/g, "-").replace(/^-+|-+$/g, "");
+      if (cleanSlug) {
+        const duplicate = await LegalPolicy.findOne({
+          where: { slug: cleanSlug, id: { [Op.ne]: policy.id } },
+        });
+        if (duplicate) {
+          return res.status(400).json({
+            status: "fail",
+            message: `Slug "${cleanSlug}" is already in use by another policy.`,
+          });
+        }
+        policy.slug = cleanSlug;
+      }
+    }
     if (category) policy.category = category.trim();
     if (effective_date) policy.effective_date = effective_date;
     if (operated_by !== undefined) policy.operated_by = String(operated_by).trim();
@@ -352,6 +367,7 @@ exports.publishPolicy = async (req, res) => {
       llpin,
       registered_office,
       title,
+      slug,
       category,
       meta_title,
       meta_description,
@@ -394,6 +410,21 @@ exports.publishPolicy = async (req, res) => {
     if (llpin !== undefined) policy.llpin = String(llpin).trim();
     if (registered_office !== undefined) policy.registered_office = String(registered_office).trim();
     if (title) policy.title = title.trim();
+    if (slug && slug !== policy.slug) {
+      const cleanSlug = slug.toLowerCase().trim().replace(/[^a-z0-9_-]/g, "-").replace(/^-+|-+$/g, "");
+      if (cleanSlug) {
+        const duplicate = await LegalPolicy.findOne({
+          where: { slug: cleanSlug, id: { [Op.ne]: policy.id } },
+        });
+        if (duplicate) {
+          return res.status(400).json({
+            status: "fail",
+            message: `Slug "${cleanSlug}" is already in use by another policy.`,
+          });
+        }
+        policy.slug = cleanSlug;
+      }
+    }
     if (category) policy.category = category.trim();
     if (meta_title !== undefined) policy.meta_title = meta_title;
     if (meta_description !== undefined) policy.meta_description = meta_description;

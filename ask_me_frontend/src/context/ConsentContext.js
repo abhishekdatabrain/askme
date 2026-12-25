@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import Script from 'next/script';
+import { usePathname } from 'next/navigation';
 import {
   ShieldCheck,
   Cookie,
@@ -28,6 +29,8 @@ const ConsentContext = createContext(null);
 
 export function ConsentProvider({ children }) {
   const { toast } = useToast();
+  const pathname = usePathname();
+  const hideConsentBanner = Boolean(pathname?.startsWith('/overlay') || pathname?.startsWith('/admin'));
   const [isHydrated, setIsHydrated] = useState(false);
   const [hasValidChoice, setHasValidChoice] = useState(false);
   const [consent, setConsent] = useState(DEFAULT_CONSENT_PREFERENCES);
@@ -177,8 +180,8 @@ export function ConsentProvider({ children }) {
         </>
       )}
 
-      {/* First Visit Cookie Banner */}
-      {isHydrated && !hasValidChoice && !isPreferencesOpen && (
+      {/* First Visit Cookie Banner (never show on OBS /overlay or /admin routes) */}
+      {isHydrated && !hasValidChoice && !isPreferencesOpen && !hideConsentBanner && (
         <div
           role="dialog"
           aria-live="polite"

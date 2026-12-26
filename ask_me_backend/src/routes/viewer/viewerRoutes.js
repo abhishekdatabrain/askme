@@ -73,6 +73,7 @@ router.post('/whatsapp-otp/send', sendWhatsAppOtpViewer);
  */
 router.post('/whatsapp-otp/verify', verifyWhatsAppOtpViewer);
 router.post('/sms-otp/send', sendSmsOtpViewer);
+router.post('/sms-otp/resend', sendSmsOtpViewer);
 router.post('/sms-otp/verify', verifyWhatsAppOtpViewer);
 
 /**

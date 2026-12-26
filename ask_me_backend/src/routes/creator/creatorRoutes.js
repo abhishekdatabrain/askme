@@ -88,6 +88,7 @@ router.post('/google-auth', googleAuthCreator);
 router.post('/whatsapp-otp/send', sendWhatsAppOtpCreator);
 router.post('/whatsapp-otp/verify', verifyWhatsAppOtpCreator);
 router.post('/sms-otp/send', sendSmsOtpCreator);
+router.post('/sms-otp/resend', sendSmsOtpCreator);
 router.post('/sms-otp/verify', verifyWhatsAppOtpCreator);
 router.post('/trial/complete-profile', upload.single('profile_image'), completeTrialProfileCreator);
 router.post('/email-otp/send', sendEmailOtpCreator);

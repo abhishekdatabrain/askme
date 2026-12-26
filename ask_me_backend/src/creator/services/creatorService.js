@@ -20,6 +20,7 @@ const { normalizeMobileWithCountryCode } = require("../../utils/normalizeInput")
 const { getIO } = require("../../config/socket");
 const { sendLoginOtpWhatsApp } = require("../../services/whatsappService");
 const { generateAndStoreOtp, verifyStoredOtp } = require("../../utils/whatsappOtpStore");
+const { issueAndSendSmsOtp, verifyDatabaseSmsOtp } = require("../../utils/otpService");
 const { verifyTruecallerToken } = require("../../services/truecallerService");
 const { sendWelcomeEmailAsync, sendCreatorAccountDeletionEmailAsync } = require("../../services/emailService");
 const { Op } = require("sequelize");
@@ -436,7 +437,17 @@ const verifyGoogleIdTokenStrict = async (rawIdToken) => {
  * Google Auth Creator Service (Strict Google ID Token / OAuth Code Verification)
  * Never trusts unverified req.body email/googleId or generates fake YouTube channels.
  */
-const googleAuthCreatorService = async ({ code, redirectUri, idToken, credential, token: bodyToken, accessToken, mobile }) => {
+const googleAuthCreatorService = async ({
+  code,
+  redirectUri,
+  idToken,
+  id_token,
+  credential,
+  token: bodyToken,
+  accessToken,
+  access_token,
+  mobile,
+}) => {
   const clientId = (process.env.GOOGLE_CLIENT_ID || "").trim();
   const clientSecret = (process.env.GOOGLE_CLIENT_SECRET || "").trim();
 
@@ -470,13 +481,17 @@ const googleAuthCreatorService = async ({ code, redirectUri, idToken, credential
   }
 
   // 2. Direct ID Token Flow (mobile SDKs or Google One Tap / <GoogleLogin />)
-  const rawIdToken = idToken || credential;
+  const jwtBodyToken = bodyToken && !String(bodyToken).startsWith("ya29.") && String(bodyToken).split(".").length === 3
+    ? bodyToken
+    : null;
+  const rawIdToken = idToken || id_token || credential || jwtBodyToken;
+  const rawAccessToken = accessToken || access_token || (bodyToken && String(bodyToken).startsWith("ya29.") ? bodyToken : null);
+
   if (!verifiedIdentity && rawIdToken) {
     try {
       verifiedIdentity = await verifyGoogleIdTokenStrict(rawIdToken);
-      const passedAccessToken = accessToken || (bodyToken && String(bodyToken).startsWith("ya29.") ? bodyToken : null);
-      if (passedAccessToken) {
-        oauthTokens = { access_token: passedAccessToken };
+      if (rawAccessToken) {
+        oauthTokens = { access_token: rawAccessToken };
       }
     } catch (idErr) {
       // If a JWT-like idToken failed, do not fall back to unverified body fields
@@ -487,10 +502,10 @@ const googleAuthCreatorService = async ({ code, redirectUri, idToken, credential
   }
 
   // 3. Verified OAuth Access Token Flow (if caller provides Google OAuth access_token)
-  if (!verifiedIdentity && bodyToken && String(bodyToken).startsWith("ya29.")) {
+  if (!verifiedIdentity && rawAccessToken && String(rawAccessToken).startsWith("ya29.")) {
     try {
       const tokenInfoRes = await fetch(
-        `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(bodyToken)}`
+        `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(rawAccessToken)}`
       );
       if (!tokenInfoRes.ok) {
         const err = new Error("Invalid or expired Google access token.");
@@ -511,7 +526,7 @@ const googleAuthCreatorService = async ({ code, redirectUri, idToken, credential
       }
 
       const userinfoRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
-        headers: { Authorization: `Bearer ${bodyToken}` },
+        headers: { Authorization: `Bearer ${rawAccessToken}` },
       });
       if (!userinfoRes.ok) {
         const err = new Error("Failed to fetch verified Google profile.");
@@ -531,7 +546,7 @@ const googleAuthCreatorService = async ({ code, redirectUri, idToken, credential
         picture: googleProfile.picture || null,
       };
       oauthTokens = {
-        access_token: bodyToken,
+        access_token: rawAccessToken,
         scope: tokenInfo.scope || undefined,
         expiry_date: Date.now() + Number(tokenInfo.expires_in || 3600) * 1000,
       };
@@ -1180,20 +1195,17 @@ const sendSmsOtpCreatorService = async (data) => {
     };
   }
 
-  const { cleanPhone: finalPhone, otp } = generateAndStoreOtp(tenDigit);
-
-  await sendBhashSms({
-    phone: finalPhone,
-    otp,
+  const { phone: finalPhone, expiresMinutes, cooldownSeconds } = await issueAndSendSmsOtp({
+    phone: tenDigit,
+    purpose: isRegistrationFlow ? 'register' : 'login',
+    clientIp: data.clientIp || null,
   });
-
-  console.log(`[SMS OTP Creator] Code ${otp} sent to ${finalPhone} via BhashSMS (Flow: ${isRegistrationFlow ? 'register' : 'login'})`);
 
   return {
     message: "Verification code sent via SMS to your mobile number!",
-    expiresMinutes: 5,
+    expiresMinutes,
+    cooldownSeconds,
     phone: finalPhone,
-    ...(process.env.NODE_ENV !== "production" ? { debugOtp: otp } : {}),
   };
 };
 
@@ -1313,7 +1325,10 @@ const verifyWhatsAppOtpCreatorService = async (data) => {
   }
   // --- END TRIAL CREATOR DEMO FLOW (Normal flow below remains 100% UNCHANGED) ---
 
-  const verification = verifyStoredOtp(cleanPhone, otp);
+  const dbVerification = await verifyDatabaseSmsOtp(cleanPhone, otp);
+  const verification = dbVerification.found
+    ? dbVerification
+    : verifyStoredOtp(cleanPhone, otp);
   if (!verification.valid) {
     const err = new Error(verification.message);
     err.statusCode = 400;

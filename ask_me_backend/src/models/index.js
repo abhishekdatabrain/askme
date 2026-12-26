@@ -33,6 +33,7 @@ const UserPolicyConsent = require("./UserPolicyConsentModel");
 const CreatorYouTubeConnection = require("./CreatorYouTubeConnectionModel");
 const PaymentAttempt = require("./PaymentAttemptModel");
 const DigiLockerVerification = require("./DigiLockerVerificationModel");
+const OtpVerification = require("./OtpVerificationModel");
 
 // Creator & Support Tickets
 Creator.hasMany(SupportTicket, { foreignKey: "creator_id", as: "supportTickets" });
@@ -207,4 +208,5 @@ module.exports = {
   CreatorYouTubeConnection,
   PaymentAttempt,
   DigiLockerVerification,
+  OtpVerification,
 };

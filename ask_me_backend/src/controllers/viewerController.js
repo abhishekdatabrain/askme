@@ -16,6 +16,7 @@ const SupportTicket = require('../models/SupportTicketModel');
 const ChatMessage = require('../models/ChatMessageModel');
 const { sendLoginOtpWhatsApp } = require('../services/whatsappService');
 const { generateAndStoreOtp, verifyStoredOtp } = require('../utils/whatsappOtpStore');
+const { issueAndSendSmsOtp, verifyDatabaseSmsOtp } = require('../utils/otpService');
 const { generateAndStoreEmailOtp, verifyStoredEmailOtp } = require('../utils/emailOtpStore');
 const { verifyTruecallerToken } = require('../services/truecallerService');
 const { sendWelcomeEmailAsync, sendEmailOtp, sendAccountDeletionEmailAsync } = require('../services/emailService');
@@ -1888,8 +1889,7 @@ const sendWhatsAppOtpViewer = async (req, res, next) => {
  */
 const sendSmsOtpViewer = async (req, res, next) => {
   try {
-    const { sendBhashSms } = require('../services/bhashSmsService');
-    const { mobile, phone, type, isRegister } = req.body;
+    const { mobile, phone, type, isRegister } = req.body || {};
     const rawPhone = mobile || phone;
     const cleanPhone = String(rawPhone || '').replace(/[^0-9]/g, '');
 
@@ -1915,24 +1915,28 @@ const sendSmsOtpViewer = async (req, res, next) => {
     }
 
     const isRegistrationFlow = type === 'register' || isRegister === true || type !== 'login';
+    const clientIp = req.ip || req.headers['x-forwarded-for'] || null;
 
-    const { cleanPhone: targetPhoneOtp, otp } = generateAndStoreOtp(tenDigit);
-
-    await sendBhashSms({
-      phone: targetPhoneOtp,
-      otp,
+    const { phone: targetPhoneOtp, expiresMinutes, cooldownSeconds } = await issueAndSendSmsOtp({
+      phone: tenDigit,
+      purpose: isRegistrationFlow ? 'register' : 'login',
+      clientIp,
     });
-
-    console.log(`[SMS OTP Viewer] Code ${otp} generated and sent via BhashSMS to ${targetPhoneOtp} (Flow: ${isRegistrationFlow ? 'register' : 'login'})`);
 
     return res.status(200).json({
       status: 'success',
       message: 'Verification code sent via SMS to your mobile number!',
-      expiresMinutes: 5,
+      expiresMinutes,
+      cooldownSeconds,
       phone: targetPhoneOtp,
-      ...(process.env.NODE_ENV !== 'production' ? { debugOtp: otp } : {}),
     });
   } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        status: 'fail',
+        message: error.message,
+      });
+    }
     console.error('SEND SMS OTP VIEWER ERROR:', error);
     next(error);
   }
@@ -1946,7 +1950,7 @@ const sendSmsOtpViewer = async (req, res, next) => {
  */
 const verifyWhatsAppOtpViewer = async (req, res, next) => {
   try {
-    const { mobile, phone, otp, type, isRegister } = req.body;
+    const { mobile, phone, otp, type, isRegister, userId } = req.body;
     const rawPhone = mobile || phone;
     const cleanPhone = String(rawPhone || '').replace(/[^0-9]/g, '');
 
@@ -1957,7 +1961,10 @@ const verifyWhatsAppOtpViewer = async (req, res, next) => {
       });
     }
 
-    const verification = verifyStoredOtp(cleanPhone, otp);
+    const dbVerification = await verifyDatabaseSmsOtp(cleanPhone, otp);
+    const verification = dbVerification.found
+      ? dbVerification
+      : verifyStoredOtp(cleanPhone, otp);
     if (!verification.valid) {
       return res.status(400).json({
         status: 'fail',
@@ -1967,9 +1974,25 @@ const verifyWhatsAppOtpViewer = async (req, res, next) => {
 
     const isRegistrationFlow = type === 'register' || isRegister === true || type !== 'login';
     if (isRegistrationFlow) {
+      if (userId) {
+        let targetPhone = cleanPhone;
+        if (targetPhone.length === 12 && targetPhone.startsWith('91')) {
+          targetPhone = targetPhone.slice(2);
+        }
+        const tenDigit = targetPhone.slice(-10);
+        const fullPhone = `91${tenDigit}`;
+        const existingUser = await User.findByPk(userId);
+        if (!existingUser) {
+          return res.status(404).json({
+            status: 'fail',
+            message: 'Viewer account not found.',
+          });
+        }
+        await existingUser.update({ phone: fullPhone });
+      }
       return res.status(200).json({
         status: 'success',
-        message: 'Mobile number verified via WhatsApp!',
+        message: 'Mobile number verified successfully!',
       });
     }
 

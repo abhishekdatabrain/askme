@@ -39,6 +39,7 @@ export const API_ENDPOINTS = {
     CASHFREE_VERIFY: `${API_BASE_URL}/creators/pay/cashfree/verify`,
     OVERLAY_DATA: `${API_BASE_URL}/creators/overlay/data`,
     OVERLAY_ALERTS: `${API_BASE_URL}/creators/overlay/alerts`,
+    OVERLAY_BROADCAST: `${API_BASE_URL}/creators/overlay/broadcast`,
     WALLET_DETAILS: `${API_BASE_URL}/creators/wallet/details`,
     WALLET_WITHDRAW: `${API_BASE_URL}/creators/wallet/withdraw`,
     WALLET_WITHDRAWALS: `${API_BASE_URL}/creators/wallet/withdrawals`,

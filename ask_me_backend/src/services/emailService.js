@@ -78,7 +78,7 @@ const buildEmailBrandHeader = ({
         </td>
         <td valign="middle">
           <span class="brand-text" style="font-size: ${fontSize}px; font-weight: 900; color: #FFFFFF; letter-spacing: -0.5px; line-height: 1; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Helvetica, Arial, sans-serif;">
-            AskMe<span class="brand-red" style="color: #EB1000;">.live</span>
+            Ask-Me<span class="brand-red" style="color: #EB1000;">.Live</span>
           </span>
         </td>
       </tr>
@@ -333,11 +333,10 @@ const buildEmailOtpTemplate = ({ otp }) => {
   </head>
   <body>
     <div class="wrapper">
-      <div class="brand-header">
-        ${buildEmailBrandHeader({ href: frontendUrl, align: "left", logoSize: 34, fontSize: 24 })}
-      </div>
-
       <div class="card">
+        <div class="brand-header" style="text-align: left; margin-bottom: 24px; padding-bottom: 18px; border-bottom: 1px solid #1F1F2E;">
+          ${buildEmailBrandHeader({ href: frontendUrl, align: "left", logoSize: 34, fontSize: 24 })}
+        </div>
         <h1 class="title">Your verification code</h1>
         <p class="subtitle">Enter this code to continue signing in to AskMe.</p>
 
@@ -434,11 +433,10 @@ const buildKycUnderReviewEmailHtml = ({ name, reviewEta = "24 hours" }) => {
   </head>
   <body>
     <div class="wrapper">
-      <div class="brand-header">
-        ${buildEmailBrandHeader({ href: frontendUrl, align: "center", logoSize: 34, fontSize: 24 })}
-      </div>
-
       <div class="card">
+        <div class="brand-header" style="text-align: center; margin-bottom: 24px; padding-bottom: 18px; border-bottom: 1px solid #1F1F2E;">
+          ${buildEmailBrandHeader({ href: frontendUrl, align: "center", logoSize: 34, fontSize: 24 })}
+        </div>
         <h1 class="title">Your KYC is under review</h1>
         <div class="status-pill">IN REVIEW</div>
 
@@ -536,16 +534,14 @@ const buildGoLiveEmailHtml = ({ viewerName, creatorName, sessionTitle, sessionCo
     <td align="center">
       <table role="presentation" class="container" width="560" cellpadding="0" cellspacing="0" style="max-width: 560px; width: 100%; margin: 0 auto;">
         
-        <!-- BRAND HEADER -->
-        <tr>
-          <td align="center" style="padding-bottom: 24px;">
-            ${buildEmailBrandHeader({ href: frontendUrl, align: "center", logoSize: 34, fontSize: 24 })}
-          </td>
-        </tr>
-
         <!-- MAIN CARD -->
         <tr>
           <td style="background-color: #12121A; border: 1px solid #1F1F30; border-radius: 24px; padding: 36px 32px; box-shadow: 0 20px 50px rgba(0,0,0,0.6);" class="card-body">
+
+            <!-- BRAND HEADER -->
+            <div style="text-align: center; margin-bottom: 22px; padding-bottom: 18px; border-bottom: 1px solid #1F1F2E;">
+              ${buildEmailBrandHeader({ href: frontendUrl, align: "center", logoSize: 34, fontSize: 24 })}
+            </div>
             
             <!-- LIVE BADGE -->
             <div style="margin-bottom: 18px;">
@@ -664,7 +660,7 @@ const sendGoLiveEmailToFollowersAsync = ({ followers, creatorName, sessionTitle,
         const html = buildGoLiveEmailHtml({
           viewerName: viewerName.split(' ')[0] || viewerName,
           creatorName: creatorName,
-          sessionTitle: sessionTitle ,
+          sessionTitle: sessionTitle,
           sessionCode: sessionCode,
           frontendUrl,
         });
@@ -732,16 +728,14 @@ const buildAccountSuspendedEmailHtml = ({
       <td align="center">
         <table role="presentation" class="container" width="560" cellpadding="0" cellspacing="0" style="max-width: 560px; width: 100%; margin: 0 auto;">
 
-          <!-- Brand Header -->
-          <tr>
-            <td align="center" style="padding-bottom: 28px;">
-              ${buildEmailBrandHeader({ href: frontendUrl, align: "center", logoSize: 32, fontSize: 22 })}
-            </td>
-          </tr>
-
           <!-- Main Card -->
           <tr>
             <td class="card-body" style="background-color: #12121A; border: 1px solid #1C1C28; border-radius: 20px; padding: 36px 32px; box-shadow: 0 20px 50px rgba(0,0,0,0.6);">
+
+              <!-- Brand Header -->
+              <div style="text-align: center; margin-bottom: 22px; padding-bottom: 18px; border-bottom: 1px solid #1F1F2E;">
+                ${buildEmailBrandHeader({ href: frontendUrl, align: "center", logoSize: 32, fontSize: 22 })}
+              </div>
 
               <!-- Title -->
               <h1 style="margin: 0 0 12px 0; font-size: 26px; font-weight: 800; color: #FFFFFF; letter-spacing: -0.5px; line-height: 1.25;">
@@ -931,16 +925,14 @@ const buildAccountActivatedEmailHtml = ({
       <td align="center">
         <table role="presentation" class="container" width="560" cellpadding="0" cellspacing="0" style="max-width: 560px; width: 100%; margin: 0 auto;">
 
-          <!-- Brand Header -->
-          <tr>
-            <td align="center" style="padding-bottom: 28px;">
-              ${buildEmailBrandHeader({ href: frontendUrl, align: "center", logoSize: 32, fontSize: 22 })}
-            </td>
-          </tr>
-
           <!-- Main Card -->
           <tr>
             <td class="card-body" style="background-color: #12121A; border: 1px solid #1C1C28; border-radius: 20px; padding: 38px 34px; box-shadow: 0 20px 50px rgba(0,0,0,0.6);">
+
+              <!-- Brand Header -->
+              <div style="text-align: center; margin-bottom: 22px; padding-bottom: 18px; border-bottom: 1px solid #1F1F2E;">
+                ${buildEmailBrandHeader({ href: frontendUrl, align: "center", logoSize: 32, fontSize: 22 })}
+              </div>
 
               <!-- Title -->
               <h1 style="margin: 0 0 12px 0; font-size: 26px; font-weight: 800; color: #FFFFFF; letter-spacing: -0.5px; line-height: 1.25;">
@@ -1108,16 +1100,14 @@ const buildAccountDeletionEmailHtml = ({
       <td align="center">
         <table role="presentation" class="container" width="560" cellpadding="0" cellspacing="0" style="max-width: 560px; width: 100%; margin: 0 auto;">
 
-          <!-- Brand Header -->
-          <tr>
-            <td align="center" style="padding-bottom: 24px;">
-              ${buildEmailBrandHeader({ href: frontendUrl, align: "center", logoSize: 36, fontSize: 24 })}
-            </td>
-          </tr>
-
           <!-- Main Card -->
           <tr>
             <td class="card-body" style="background-color: #12121A; border: 1px solid #1F1F2E; border-radius: 20px; padding: 36px 32px; box-shadow: 0 20px 40px rgba(0,0,0,0.5);">
+
+              <!-- Brand Header -->
+              <div style="text-align: center; margin-bottom: 22px; padding-bottom: 18px; border-bottom: 1px solid #1F1F2E;">
+                ${buildEmailBrandHeader({ href: frontendUrl, align: "center", logoSize: 36, fontSize: 24 })}
+              </div>
 
               <!-- Title -->
               <h1 style="margin: 0 0 16px 0; font-size: 20px; font-weight: 800; color: #FFFFFF; letter-spacing: -0.3px; line-height: 1.3;">
@@ -1354,16 +1344,14 @@ const buildCreatorAccountDeletionEmailHtml = ({
       <td align="center">
         <table role="presentation" class="container" width="560" cellpadding="0" cellspacing="0" style="max-width: 560px; width: 100%; margin: 0 auto;">
 
-          <!-- Brand Header -->
-          <tr>
-            <td align="center" style="padding-bottom: 24px;">
-              ${buildEmailBrandHeader({ href: frontendUrl, align: "center", logoSize: 36, fontSize: 24 })}
-            </td>
-          </tr>
-
           <!-- Main Card -->
           <tr>
             <td class="card-body" style="background-color: #12121A; border: 1px solid #1F1F2E; border-radius: 20px; padding: 36px 32px; box-shadow: 0 20px 40px rgba(0,0,0,0.5);">
+
+              <!-- Brand Header -->
+              <div style="text-align: center; margin-bottom: 22px; padding-bottom: 18px; border-bottom: 1px solid #1F1F2E;">
+                ${buildEmailBrandHeader({ href: frontendUrl, align: "center", logoSize: 36, fontSize: 24 })}
+              </div>
 
               <!-- Title -->
               <h1 style="margin: 0 0 16px 0; font-size: 20px; font-weight: 800; color: #FFFFFF; letter-spacing: -0.3px; line-height: 1.3;">
@@ -1709,6 +1697,71 @@ const sendPaymentReceiptEmailAsync = async ({
   });
 };
 
+/**
+ * Send Queue Turn Alert Email when a viewer's question reaches #3 (or <= #3) in the live queue
+ */
+const sendQueueTurnAlertEmailAsync = async ({
+  email,
+  viewerName = "Viewer",
+  creatorName = "Creator",
+  sessionTitle = "Live Q&A Session",
+  queuePosition = 3,
+  questionMessage = "",
+}) => {
+  if (!email || typeof email !== "string" || !email.includes("@")) return;
+  const cleanEmail = email.trim();
+
+  setImmediate(async () => {
+    try {
+      const transporter = getTransporter();
+      const fromEmail = process.env.SMTP_FROM || `"AskMe Live" <${process.env.SMTP_USER || "no-reply@ask-me.live"}>`;
+      const subject = `Your Question for ${creatorName} is #${queuePosition} in the Live Queue!`;
+
+      const safeViewer = String(viewerName || "Viewer").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const safeCreator = String(creatorName || "Creator").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const safeTitle = String(sessionTitle || "Live Q&A Session").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const safeQuestion = String(questionMessage || "").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+      const html = `
+        <div style="font-family: Arial, Helvetica, sans-serif; background:#0A0A0F; color:#F5F5F7; padding:28px; border-radius:16px; max-width:560px; margin:0 auto; border:1px solid #1C1C26;">
+          <div style="font-size:20px; font-weight:800; margin-bottom:8px;">
+            Ask-Me<span style="color:#EB1000;">.live</span>
+          </div>
+          <h2 style="color:#FFFFFF; margin:0 0 12px 0; font-size:18px;">
+            Your Question Is Almost Up! (#${queuePosition} in Queue)
+          </h2>
+          <p style="color:#A0A0B2; font-size:14px; line-height:1.6;">
+            Hi <strong style="color:#FFFFFF;">${safeViewer}</strong>,<br/>
+            Your question in <strong style="color:#FFFFFF;">${safeCreator}</strong>'s live stream (<em>${safeTitle}</em>) is currently at <strong style="color:#EB1000;">#${queuePosition}</strong> in the queue and is about to be answered!
+          </p>
+          ${safeQuestion ? `
+          <div style="background:#13131A; border:1px solid #222234; border-radius:12px; padding:14px; margin:16px 0;">
+            <div style="font-size:11px; text-transform:uppercase; color:#8B8B96; margin-bottom:6px;">Your Question</div>
+            <div style="color:#FFFFFF; font-size:14px;">"${safeQuestion}"</div>
+          </div>` : ""}
+          <p style="color:#8B8B96; font-size:12px; margin-top:18px;">
+            Stay tuned to the live stream so you don't miss the creator's response.
+          </p>
+        </div>
+      `;
+
+      if (transporter) {
+        await transporter.sendMail({
+          from: fromEmail,
+          to: cleanEmail,
+          subject,
+          html,
+        });
+        console.log(`[QUEUE TURN EMAIL] Sent position #${queuePosition} alert to ${cleanEmail}`);
+      } else {
+        console.log(`[QUEUE TURN EMAIL NOTICE] SMTP not configured. Simulated queue alert email to ${cleanEmail} (#${queuePosition})`);
+      }
+    } catch (err) {
+      console.warn(`[QUEUE TURN EMAIL ERROR] Failed sending to ${cleanEmail}:`, err.message);
+    }
+  });
+};
+
 module.exports = {
   sendWelcomeEmailAsync,
   sendEmailOtp,
@@ -1724,6 +1777,7 @@ module.exports = {
   buildCreatorAccountDeletionEmailHtml,
   sendPaymentReceiptEmailAsync,
   buildPaymentReceiptEmailHtml,
+  sendQueueTurnAlertEmailAsync,
 };
 
 

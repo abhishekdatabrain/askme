@@ -29,6 +29,7 @@ const {
   verifyUnifiedPayment,
   getOverlayData,
   getOverlayAlerts,
+  toggleOverlayBroadcast,
   handlePaymentWebhook,
   createCashfreeOrder,
   verifyCashfreeOrder,
@@ -108,6 +109,7 @@ router.post('/pay/cashfree/verify', verifyCashfreeOrder);
 router.post('/pay/cashfree/webhook', handleCashfreePaymentWebhook);
 router.get('/overlay/data/:identifier', getOverlayData);
 router.get('/overlay/alerts/:creatorId', getOverlayAlerts);
+router.post('/overlay/broadcast', protect, toggleOverlayBroadcast);
 router.get('/live-sessions/:sessionId/messages', getSessionMessages);
 router.post('/verify-upi', verifyCreatorUpi);
 

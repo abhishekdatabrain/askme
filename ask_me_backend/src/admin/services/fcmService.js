@@ -175,7 +175,21 @@ const sendFollowersLiveNotification = async ({ followerUserIds, title, body, dat
   }
 };
 
+/**
+ * Send FCM push notification to a single viewer when their question approaches the top of the queue
+ */
+const sendViewerQueueTurnPushNotification = async ({ viewerUserId, title, body, data = {} }) => {
+  if (!viewerUserId) return { success: false, reason: 'no_viewer_id' };
+  return sendFollowersLiveNotification({
+    followerUserIds: [viewerUserId],
+    title,
+    body,
+    data,
+  });
+};
+
 module.exports = {
   sendAdminNotification,
   sendFollowersLiveNotification,
+  sendViewerQueueTurnPushNotification,
 };

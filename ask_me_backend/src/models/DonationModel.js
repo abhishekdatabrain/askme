@@ -96,6 +96,10 @@ const Donation = sequelize.define(
             type: DataTypes.STRING(50),
             allowNull: true,
         },
+        queue_turn_notified_at: {
+            type: DataTypes.DATE,
+            allowNull: true,
+        },
     },
     {
         tableName: "donations",
@@ -103,5 +107,9 @@ const Donation = sequelize.define(
         underscored: true,
     }
 );
+
+Donation.sync({ alter: true }).catch((err) => {
+    console.warn("DonationModel sync alter notice:", err.message);
+});
 
 module.exports = Donation;

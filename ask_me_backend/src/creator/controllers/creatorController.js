@@ -55,6 +55,7 @@ const {
   getOverlayAlertsService,
   updateDonationStatusService,
 } = require("../services/chatService");
+const { setActiveBroadcast } = require("../../config/socket");
 const {
   createCreatorNotificationService,
   getCreatorNotificationsService,
@@ -508,6 +509,41 @@ const getOverlayAlerts = async (req, res, next) => {
     if (error.statusCode) {
       return res.status(error.statusCode).json({ status: "fail", message: error.message });
     }
+    next(error);
+  }
+};
+
+/**
+ * Toggle Live Broadcast Question on OBS Overlay (HTTP + Socket fallback)
+ */
+const toggleOverlayBroadcast = async (req, res, next) => {
+  try {
+    const creatorId = getAuthenticatedCreatorId(req) || req.user?.id;
+    if (!creatorId) {
+      return res.status(401).json({ status: "fail", message: "Creator authentication required." });
+    }
+
+    const { enable, alertData } = req.body || {};
+    if (enable && alertData) {
+      const payload = {
+        ...alertData,
+        creatorId,
+      };
+      setActiveBroadcast(creatorId, payload);
+      return res.status(200).json({
+        status: "success",
+        message: "Question broadcasted to stream overlay.",
+        data: { activeBroadcast: payload },
+      });
+    }
+
+    setActiveBroadcast(creatorId, null);
+    return res.status(200).json({
+      status: "success",
+      message: "Question removed from stream overlay.",
+      data: { activeBroadcast: null },
+    });
+  } catch (error) {
     next(error);
   }
 };
@@ -1415,6 +1451,7 @@ module.exports = {
   verifyUnifiedPayment,
   getOverlayData,
   getOverlayAlerts,
+  toggleOverlayBroadcast,
   handlePaymentWebhook,
   createCashfreeOrder,
   verifyCashfreeOrder,

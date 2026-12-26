@@ -9,6 +9,30 @@ const getActiveBroadcast = (creatorId) => {
   return activeBroadcastMap[String(creatorId)] || null;
 };
 
+const setActiveBroadcast = (creatorId, alertData = null) => {
+  if (!creatorId) return null;
+  const key = String(creatorId);
+  const roomName = `creator_room_${creatorId}`;
+
+  if (alertData) {
+    activeBroadcastMap[key] = alertData;
+    if (io) {
+      io.to(roomName).emit('show_overlay_alert', alertData);
+      io.to(roomName).emit(`overlay_alert_${creatorId}`, alertData);
+      io.emit('show_overlay_alert', alertData);
+    }
+    return alertData;
+  }
+
+  activeBroadcastMap[key] = null;
+  if (io) {
+    io.to(roomName).emit('clear_overlay_alert');
+    io.to(roomName).emit(`clear_overlay_${creatorId}`);
+    io.emit('clear_overlay_alert');
+  }
+  return null;
+};
+
 const initSocket = (server) => {
   io = new Server(server, {
     cors: {
@@ -212,4 +236,5 @@ module.exports = {
   initSocket,
   getIO,
   getActiveBroadcast,
+  setActiveBroadcast,
 };

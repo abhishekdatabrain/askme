@@ -9,6 +9,7 @@ const { sendAskListedWhatsApp, sendNewAskReceivedWhatsApp } = require("../../ser
 const { getIO } = require("../../config/socket");
 const { normalizeMoney, subtractMoney } = require("../../utils/money");
 const { sendPaymentReceiptEmailAsync } = require("../../services/emailService");
+const { notifyUpcomingQueueViewer } = require("./queueTurnNotificationService");
 
 /**
  * Validate paid-question donation rules and resolve active session + QR state before payment/order creation.
@@ -433,6 +434,10 @@ const processViewerDonationService = async (data, authenticatedUser = null, opti
         referenceType: "donation",
         referenceId: donationRecord.id,
       }).catch(() => { });
+
+      notifyUpcomingQueueViewer(targetSessionId, targetCreatorId).catch((err) => {
+        console.warn("[QueueTurnNotification] Trigger error on payment:", err.message);
+      });
 
       try {
         const io = getIO();

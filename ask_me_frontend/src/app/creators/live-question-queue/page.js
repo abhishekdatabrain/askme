@@ -220,6 +220,19 @@ export default function CreatorNotificationsPage() {
   // Action Handler 3: Broadcast / Remove from Stream Overlay (Without marking question as Answered)
   const handleToggleBroadcast = async (item, enable) => {
     const itemKey = String(item.id || item.donationUuid);
+    const token = getCreatorToken();
+    const payload = enable
+      ? {
+          id: item.id || item.donationUuid,
+          donationUuid: item.donationUuid,
+          viewerName: item.viewerName,
+          amount: item.amount,
+          message: item.message,
+          paidAt: item.paidAt,
+          isVip: !!item.isVip,
+          creatorId: creator?.id,
+        }
+      : null;
 
     if (enable) {
       setBroadcastingId(itemKey);
@@ -228,16 +241,7 @@ export default function CreatorNotificationsPage() {
       try {
         const socket = getSocket();
         if (socket && creator?.id) {
-          socket.emit('show_overlay_alert', {
-            id: item.id || item.donationUuid,
-            donationUuid: item.donationUuid,
-            viewerName: item.viewerName,
-            amount: item.amount,
-            message: item.message,
-            paidAt: item.paidAt,
-            isVip: !!item.isVip,
-            creatorId: creator.id,
-          });
+          socket.emit('show_overlay_alert', payload);
         }
       } catch (e) { }
     } else {
@@ -249,6 +253,23 @@ export default function CreatorNotificationsPage() {
         if (socket && creator?.id) {
           socket.emit('clear_overlay_alert', { creatorId: creator.id });
         }
+      } catch (e) { }
+    }
+
+    // Persist active broadcast on backend via HTTP so 3s overlay polling works on live even if WebSocket is unavailable
+    if (token) {
+      try {
+        await fetch(API_ENDPOINTS.CREATORS.OVERLAY_BROADCAST, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            enable: Boolean(enable),
+            alertData: payload,
+          }),
+        });
       } catch (e) { }
     }
   };

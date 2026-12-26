@@ -5,6 +5,7 @@ const DonationSession = models.DonationSession || require("../../models/Donation
 const Donation = models.Donation || require("../../models/DonationModel");
 const CreatorsModel = models.CreatorsModel || models.Creator || require("../../models/CreatorsModel");
 const { getIO, getActiveBroadcast } = require("../../config/socket");
+const { notifyUpcomingQueueViewer } = require("./queueTurnNotificationService");
 
 /**
  * Get Chat History for a Live Session
@@ -354,6 +355,10 @@ const updateDonationStatusService = async (donationId, status, creatorId) => {
 
   donation.status = status;
   await donation.save();
+
+  notifyUpcomingQueueViewer(donation.session_id, donation.creator_id).catch((err) => {
+    console.warn("[QueueTurnNotification] Trigger error on status update:", err.message);
+  });
 
   const alertPayload = {
     id: donation.id,
